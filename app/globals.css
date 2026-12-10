@@ -1,0 +1,141 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist), 'Geist Fallback', system-ui, sans-serif;
+  --font-display: var(--font-barlow), 'Arial Narrow', sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-canvas: var(--canvas);
+  --color-success: var(--success);
+
+  --color-flyer-paper: var(--flyer-paper);
+  --color-flyer-ink: var(--flyer-ink);
+  --color-flyer-muted: var(--flyer-muted);
+  --color-flyer-primary: var(--flyer-primary);
+  --color-flyer-primary-foreground: var(--flyer-primary-foreground);
+  --color-flyer-accent: var(--flyer-accent);
+  --color-flyer-accent-foreground: var(--flyer-accent-foreground);
+  --color-flyer-surface: var(--flyer-surface);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-flyer: var(--flyer-radius);
+
+  --spacing-panel: var(--space-panel);
+  --spacing-flyer-gap: var(--flyer-gap);
+  --spacing-flyer-pad: var(--flyer-padding);
+}
+
+/*
+ * Theme tokens. Change these values to restyle the whole editor (app chrome)
+ * or the printed flyer (data-flyer-theme presets below).
+ */
+:root {
+  color-scheme: light;
+
+  --background: oklch(0.99 0.002 250);
+  --foreground: oklch(0.22 0.02 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.02 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.02 260);
+  --primary: oklch(0.52 0.16 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.005 255);
+  --secondary-foreground: oklch(0.3 0.02 260);
+  --muted: oklch(0.965 0.005 255);
+  --muted-foreground: oklch(0.52 0.02 260);
+  --accent: oklch(0.95 0.025 258);
+  --accent-foreground: oklch(0.38 0.12 258);
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.915 0.006 255);
+  --input: oklch(0.9 0.008 255);
+  --ring: oklch(0.62 0.14 258);
+  --canvas: oklch(0.94 0.006 255);
+  --success: oklch(0.6 0.13 158);
+
+  --radius: 0.625rem;
+  --space-panel: 1rem;
+
+  /* Flyer defaults (overridden by presets) */
+  --flyer-paper: oklch(1 0 0);
+  --flyer-surface: oklch(0.975 0.004 80);
+  --flyer-ink: oklch(0.2 0.01 30);
+  --flyer-muted: oklch(0.48 0.01 30);
+  --flyer-primary: oklch(0.55 0.21 27);
+  --flyer-primary-foreground: oklch(0.99 0 0);
+  --flyer-accent: oklch(0.88 0.17 95);
+  --flyer-accent-foreground: oklch(0.22 0.02 30);
+  --flyer-radius: 0.5rem;
+  --flyer-gap: 0.5rem;
+  --flyer-padding: 1.5rem;
+}
+
+[data-flyer-theme='clasico'] {
+  --flyer-primary: oklch(0.55 0.21 27);
+  --flyer-accent: oklch(0.88 0.17 95);
+  --flyer-accent-foreground: oklch(0.22 0.02 30);
+  --flyer-surface: oklch(0.975 0.004 80);
+  --flyer-radius: 0.5rem;
+}
+
+[data-flyer-theme='fresco'] {
+  --flyer-primary: oklch(0.5 0.13 155);
+  --flyer-accent: oklch(0.72 0.17 50);
+  --flyer-accent-foreground: oklch(0.99 0 0);
+  --flyer-surface: oklch(0.97 0.012 150);
+  --flyer-radius: 1rem;
+}
+
+[data-flyer-theme='noche'] {
+  --flyer-primary: oklch(0.27 0.04 260);
+  --flyer-accent: oklch(0.62 0.2 25);
+  --flyer-accent-foreground: oklch(0.99 0 0);
+  --flyer-surface: oklch(0.96 0.006 260);
+  --flyer-radius: 0.125rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  .flyer-page {
+    zoom: 1 !important;
+    box-shadow: none !important;
+    break-after: page;
+  }
+}

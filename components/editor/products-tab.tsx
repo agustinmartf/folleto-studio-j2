@@ -1,0 +1,82 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import Image from 'next/image'
+import { GripVertical, Plus, Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { PRODUCTS } from '@/lib/flyer/data'
+import { formatARS } from '@/lib/flyer/pricing'
+import { useEditor } from '@/lib/flyer/store'
+
+export function ProductsTab() {
+  const { doc, addProduct, setDrag } = useEditor()
+  const [query, setQuery] = useState('')
+
+  const usage = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const m of doc.modules) if (m.productId) counts.set(m.productId, (counts.get(m.productId) ?? 0) + 1)
+    return counts
+  }, [doc.modules])
+
+  const normalized = query.trim().toLowerCase()
+  const products = PRODUCTS.filter(
+    (p) => !normalized || `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(normalized),
+  )
+
+  return (
+    <div className="flex flex-col gap-3 p-panel">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar producto o categoría"
+          aria-label="Buscar productos"
+          className="pl-8"
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">Arrastrá un producto a una celda vacía o sobre un módulo para reemplazarlo.</p>
+
+      <ul className="flex flex-col gap-1">
+        {products.map((product) => {
+          const count = usage.get(product.id) ?? 0
+          return (
+            <li
+              key={product.id}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'copy'
+                event.dataTransfer.setData('text/plain', product.id)
+                setDrag({ kind: 'product', productId: product.id })
+              }}
+              onDragEnd={() => setDrag(null)}
+              className="group flex cursor-grab items-center gap-2 rounded-lg border border-transparent p-1.5 hover:border-border hover:bg-muted active:cursor-grabbing"
+            >
+              <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+              <div className="relative size-11 shrink-0 overflow-hidden rounded-md border bg-card">
+                <Image src={product.image} alt="" fill sizes="44px" draggable={false} className="object-contain p-0.5" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium">{product.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {`${product.category} · ${formatARS(product.promoPrice)}`}
+                </span>
+                {count > 0 && <span className="text-[11px] font-medium text-primary">{`En folleto (${count})`}</span>}
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => addProduct(product.id)}
+                aria-label={`Agregar ${product.name} a la página activa`}
+              >
+                <Plus />
+              </Button>
+            </li>
+          )
+        })}
+        {products.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">Sin resultados</li>}
+      </ul>
+    </div>
+  )
+}
