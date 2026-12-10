@@ -72,7 +72,8 @@ function seed(id: string, productId: string, pageId: string, col: number, row: n
 export const INITIAL_DOCUMENT: FlyerDocument = {
   name: 'Ofertas de la semana · Diciembre',
   storeName: 'Mercado Central',
-  validity: 'Válido del 10 al 16 de diciembre',
+  validFrom: '2026-12-10',
+  validTo: '2026-12-16',
   theme: 'clasico',
   pages: [{ id: 'page-1' }, { id: 'page-2' }],
   modules: [

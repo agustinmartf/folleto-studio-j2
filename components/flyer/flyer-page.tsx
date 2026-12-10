@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { canPlace, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerModule, ModuleSize } from '@/lib/flyer/types'
+import { formatValidity } from '@/lib/flyer/validity'
 import { FlyerModuleCard } from './flyer-module-card'
 
 export const A4_WIDTH = 794
@@ -78,7 +79,7 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
         </div>
         <div className="flex flex-col items-end gap-1 text-right">
           <span className="rounded-flyer bg-flyer-accent px-2 py-1 font-display text-lg font-bold uppercase leading-none text-flyer-accent-foreground">
-            {doc.validity}
+            {formatValidity(doc.validFrom, doc.validTo)}
           </span>
           <span className="text-[10px] opacity-80">{`Página ${pageNumber} de ${totalPages}`}</span>
         </div>
@@ -169,7 +170,7 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
       </div>
 
       <footer className="px-flyer-pad pb-4 text-[8px] leading-snug text-flyer-muted">
-        {`${doc.validity} o hasta agotar stock. Las cantidades mínimas por sucursal se informan en cada producto. Imágenes ilustrativas. Precios sin impuestos nacionales según Ley 27.743 (Régimen de Transparencia Fiscal al Consumidor).`}
+        {`${formatValidity(doc.validFrom, doc.validTo)} o hasta agotar stock. Las cantidades mínimas por sucursal se informan en cada producto. Imágenes ilustrativas. Precios sin impuestos nacionales según Ley 27.743 (Régimen de Transparencia Fiscal al Consumidor).`}
       </footer>
     </article>
   )

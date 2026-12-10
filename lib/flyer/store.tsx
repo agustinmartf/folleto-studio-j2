@@ -12,7 +12,7 @@ type DocAction =
   | { type: 'addPage'; afterId?: string; id: string }
   | { type: 'duplicatePage'; id: string; newId: string }
   | { type: 'deletePage'; id: string }
-  | { type: 'updateDocument'; patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity'>>; coalesceKey?: string }
+  | { type: 'updateDocument'; patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validFrom' | 'validTo'>>; coalesceKey?: string }
   | { type: 'setTheme'; theme: FlyerTheme }
 
 type HistoryAction = DocAction | { type: 'undo' } | { type: 'redo' }
@@ -124,7 +124,7 @@ interface EditorContextValue {
   addPage: () => void
   duplicatePage: (id: string) => void
   deletePage: (id: string) => void
-  updateDocument: (patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity'>>, field: string) => void
+  updateDocument: (patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validFrom' | 'validTo'>>, field: string) => void
   setTheme: (theme: FlyerTheme) => void
 }
 

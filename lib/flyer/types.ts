@@ -41,7 +41,10 @@ export interface FlyerPage {
 export interface FlyerDocument {
   name: string
   storeName: string
-  validity: string
+  /** ISO date (YYYY-MM-DD) */
+  validFrom: string
+  /** ISO date (YYYY-MM-DD) */
+  validTo: string
   theme: FlyerTheme
   pages: FlyerPage[]
   modules: FlyerModule[]

@@ -13,6 +13,8 @@ import { SIZE_LABELS } from '@/lib/flyer/grid'
 import { discountPercent, formatARS, pricePerUnit, priceWithoutTaxes } from '@/lib/flyer/pricing'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerModule, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
+import { formatValidity } from '@/lib/flyer/validity'
+import { DateRangeField } from './date-range-field'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
 
@@ -244,12 +246,14 @@ function DocumentProperties() {
           </Label>
           <Input id="store-name" value={doc.storeName} onChange={(e) => updateDocument({ storeName: e.target.value }, 'store')} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="validity" className="text-xs text-muted-foreground">
-            Vigencia
-          </Label>
-          <Input id="validity" value={doc.validity} onChange={(e) => updateDocument({ validity: e.target.value }, 'validity')} />
-        </div>
+        <DateRangeField
+          id="validity"
+          label="Vigencia"
+          from={doc.validFrom}
+          to={doc.validTo}
+          onChange={({ from, to }) => updateDocument({ validFrom: from, validTo: to }, 'validity')}
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground">{formatValidity(doc.validFrom, doc.validTo)}</p>
       </Section>
       <Separator />
       <Section title="Tema del folleto">
