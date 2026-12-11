@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent } from 'react'
 import { cn } from '@/lib/utils'
+import { getModuleText } from '@/lib/flyer/data'
 import { canPlace, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerModule, ModuleSize } from '@/lib/flyer/types'
@@ -118,13 +119,14 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
 
         {modules.map((module) => {
           const selected = module.id === selectedModuleId
+          const { title, description } = getModuleText(module, doc.textFormat)
           return (
             <div
               key={module.id}
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`Módulo ${module.title}`}
+              aria-label={`Módulo ${title}`}
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = 'move'
@@ -162,7 +164,7 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
                 drag?.kind === 'module' && drag.moduleId === module.id && 'opacity-40',
               )}
             >
-              <FlyerModuleCard module={module} />
+              <FlyerModuleCard module={module} title={title} description={description} />
             </div>
           )
         })}

@@ -1,13 +1,12 @@
 import Image from 'next/image'
 import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { discountPercent, formatARS, formatContent, pricePerUnit, priceWithoutTaxes } from '@/lib/flyer/pricing'
+import { formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
 import type { FlyerModule } from '@/lib/flyer/types'
 import { FlyerPrice } from './flyer-price'
 
-export function FlyerModuleCard({ module }: { module: FlyerModule }) {
-  const discount = discountPercent(module.promoPrice, module.regularPrice)
-  const perUnit = pricePerUnit(module.promoPrice, module.netContent)
+export function FlyerModuleCard({ module, title, description }: { module: FlyerModule; title: string; description: string }) {
+  const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
 
@@ -27,7 +26,7 @@ export function FlyerModuleCard({ module }: { module: FlyerModule }) {
         {module.image ? (
           <Image
             src={module.image}
-            alt={module.title}
+            alt={title}
             fill
             draggable={false}
             sizes={isWide ? '260px' : '240px'}
@@ -39,29 +38,19 @@ export function FlyerModuleCard({ module }: { module: FlyerModule }) {
             <span className="text-[10px]">Sin imagen</span>
           </div>
         )}
-        {discount > 0 && (
-          <span
-            className={cn(
-              'absolute top-2 left-2 rounded-flyer bg-flyer-primary px-1.5 py-0.5 font-display font-bold leading-none text-flyer-primary-foreground',
-              isTall ? 'text-xl' : 'text-base',
-            )}
-          >
-            {`-${discount}%`}
-          </span>
-        )}
       </div>
 
       <div className={cn('flex flex-col gap-1.5 p-2.5', isWide && 'flex-1 justify-center')}>
         <div className="flex flex-col">
           <h3
             className={cn(
-              'line-clamp-2 font-display font-bold uppercase leading-none text-balance',
+              'line-clamp-2 font-display font-bold leading-none text-balance',
               isWide || isTall ? 'text-2xl' : 'text-lg',
             )}
           >
-            {module.title}
+            {title}
           </h3>
-          <p className="truncate text-[10px] leading-snug text-flyer-muted">{module.description}</p>
+          <p className="line-clamp-2 text-[10px] leading-snug text-flyer-muted">{description}</p>
         </div>
 
         <FlyerPrice
@@ -70,19 +59,19 @@ export function FlyerModuleCard({ module }: { module: FlyerModule }) {
           size={isWide || isTall ? 'lg' : 'md'}
         />
 
-        <div className="flex flex-col text-[8px] leading-tight text-flyer-muted">
-          {module.regularPrice > module.promoPrice && (
-            <span>
-              {'Precio regular '}
-              <span className="line-through">{formatARS(module.regularPrice)}</span>
-            </span>
+        <p className="text-[8px] leading-tight text-flyer-muted">
+          <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice)}`}</span>
+          {' / '}
+          <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct))}`}</span>
+          {Number.isFinite(perUnit.value) && (
+            <>
+              {' / '}
+              <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value)}`}</span>
+            </>
           )}
-          <span>
-            {`Precio s/imp. nac. ${formatARS(priceWithoutTaxes(module.regularPrice))}`}
-            {Number.isFinite(perUnit) && ` · ${formatARS(perUnit)} x ${module.unit === 'kg' ? 'kg' : 'lt'}`}
-          </span>
-          <span>{`${formatContent(module.netContent, module.unit)} · Stock mín. ${module.stock} u.`}</span>
-        </div>
+          {' / '}
+          <span className="inline-block">{`STOCK ${module.stock} UN.`}</span>
+        </p>
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 import type { MeasureUnit } from './types'
 
-export const VAT_DIVISOR = 1.21
+export const DEFAULT_VAT_PCT = 21
 
 const currency = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -28,24 +28,22 @@ export function splitPrice(value: number) {
   }
 }
 
-export function priceWithoutTaxes(regularPrice: number) {
-  return regularPrice / VAT_DIVISOR
+export function priceWithoutTaxes(regularPrice: number, vatPct = DEFAULT_VAT_PCT) {
+  return regularPrice / (1 + vatPct / 100)
 }
 
-export function pricePerUnit(price: number, netContent: number) {
-  return netContent > 0 ? price / netContent : NaN
+export function regularPricePerUnit(regularPrice: number, netContent: number, unit: MeasureUnit) {
+  const contentsInBaseUnit = unit === 'gr' || unit === 'ml' ? netContent / 1000 : netContent
+  const baseUnit = unit === 'gr' ? 'kg' : unit === 'ml' ? 'lt' : unit
+  return {
+    value: contentsInBaseUnit > 0 ? regularPrice / contentsInBaseUnit : NaN,
+    unit: baseUnit,
+  }
 }
 
 export function discountPercent(promo: number, regular: number) {
   if (!(regular > 0) || !(promo >= 0) || promo >= regular) return 0
   return Math.round((1 - promo / regular) * 100)
-}
-
-export function formatContent(netContent: number, unit: MeasureUnit) {
-  if (netContent > 0 && netContent < 1) {
-    return `${formatNumber(netContent * 1000)} ${unit === 'kg' ? 'g' : 'ml'}`
-  }
-  return `${formatNumber(netContent)} ${unit === 'kg' ? 'kg' : 'L'}`
 }
 
 export function parseDecimal(input: string) {

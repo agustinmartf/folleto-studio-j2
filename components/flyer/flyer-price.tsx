@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { splitPrice } from '@/lib/flyer/pricing'
+import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
 
 export function FlyerPrice({
   promoPrice,
@@ -7,27 +8,24 @@ export function FlyerPrice({
   size,
 }: {
   promoPrice: number
-  legend: string
+  legend: PriceLegend
   size: 'md' | 'lg'
 }) {
   const { integer, cents } = splitPrice(promoPrice)
+  const { prefix, suffix } = PRICE_LEGENDS[legend] ?? PRICE_LEGENDS.unit
 
   return (
     <div className="flex flex-col items-start">
-      {legend && (
-        <span className="rounded-t-flyer bg-flyer-primary px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-flyer-primary-foreground">
-          {legend}
+      {prefix && (
+        <span className="font-display text-xs font-bold italic leading-none">
+          {prefix}
         </span>
       )}
-      <div
-        className={cn(
-          'flex items-start rounded-flyer bg-flyer-accent px-2 py-0.5 font-display font-extrabold leading-none text-flyer-accent-foreground',
-          legend && 'rounded-tl-none',
-        )}
-      >
+      <div className="flex items-start rounded-flyer bg-flyer-accent px-2 py-0.5 font-display font-extrabold leading-none text-flyer-accent-foreground">
         <span className={cn('mt-1', size === 'lg' ? 'text-xl' : 'text-base')}>$</span>
         <span className={size === 'lg' ? 'text-6xl' : 'text-4xl'}>{integer}</span>
         <span className={cn('mt-1', size === 'lg' ? 'text-xl' : 'text-base')}>{cents}</span>
+        {suffix && <span className="self-center pl-1 text-xs">{suffix}</span>}
       </div>
     </div>
   )

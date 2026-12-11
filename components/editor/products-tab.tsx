@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PRODUCTS } from '@/lib/flyer/data'
 import { formatARS } from '@/lib/flyer/pricing'
+import { productDescription, productTitle } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
 
 export function ProductsTab() {
@@ -20,9 +21,10 @@ export function ProductsTab() {
   }, [doc.modules])
 
   const normalized = query.trim().toLowerCase()
-  const products = PRODUCTS.filter(
-    (p) => !normalized || `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(normalized),
-  )
+  const products = PRODUCTS.filter((product) => {
+    const description = productDescription(product, { ...doc.textFormat, abbreviate: false })
+    return `${productTitle(product)} ${product.category} ${description}`.toLowerCase().includes(normalized)
+  })
 
   return (
     <div className="flex flex-col gap-3 p-panel">
@@ -41,6 +43,7 @@ export function ProductsTab() {
       <ul className="flex flex-col gap-1">
         {products.map((product) => {
           const count = usage.get(product.id) ?? 0
+          const title = productTitle(product)
           return (
             <li
               key={product.id}
@@ -55,10 +58,10 @@ export function ProductsTab() {
             >
               <GripVertical className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
               <div className="relative size-11 shrink-0 overflow-hidden rounded-md border bg-card">
-                <Image src={product.image} alt="" fill sizes="44px" draggable={false} className="object-contain p-0.5" />
+                <Image src={product.imageUrl} alt="" fill sizes="44px" draggable={false} className="object-contain p-0.5" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{product.name}</span>
+                <span className="truncate text-sm font-medium">{title}</span>
                 <span className="truncate text-xs text-muted-foreground">
                   {`${product.category} · ${formatARS(product.promoPrice)}`}
                 </span>
@@ -68,7 +71,7 @@ export function ProductsTab() {
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => addProduct(product.id)}
-                aria-label={`Agregar ${product.name} a la página activa`}
+                aria-label={`Agregar ${title} a la página activa`}
               >
                 <Plus />
               </Button>

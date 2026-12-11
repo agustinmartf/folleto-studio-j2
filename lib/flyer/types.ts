@@ -1,16 +1,30 @@
+import type { PriceLegend } from './price-legends'
+
 export type ModuleSize = '1x1' | '1x2' | '2x1'
-export type MeasureUnit = 'kg' | 'lt'
+export type MeasureUnit = 'gr' | 'kg' | 'ml' | 'lt' | 'un'
+export type Packaging = 'botella' | 'doypack' | 'paquete' | 'brik' | 'pote' | 'lata' | 'caja' | 'pouch' | 'sachet'
 export type FlyerTheme = 'clasico' | 'fresco' | 'noche'
+
+export interface FlyerTextFormat {
+  uppercase: boolean
+  abbreviate: boolean
+  separator: 'comma' | 'dash'
+}
 
 export interface Product {
   id: string
+  ean13?: string
+  brand: string
   name: string
-  description: string
+  variety: string
+  packaging: Packaging | null
   category: string
-  image: string
+  imageUrl: string
+  familyId?: string
+  vatPct?: number
   regularPrice: number
   promoPrice: number
-  legend: string
+  legend: PriceLegend
   stock: number
   netContent: number
   unit: MeasureUnit
@@ -23,15 +37,16 @@ export interface FlyerModule {
   col: number
   row: number
   size: ModuleSize
-  title: string
-  description: string
+  title?: string
+  description?: string
   image: string | null
   promoPrice: number
   regularPrice: number
-  legend: string
+  legend: PriceLegend
   stock: number
   netContent: number
   unit: MeasureUnit
+  vatPct?: number
 }
 
 export interface FlyerPage {
@@ -43,6 +58,7 @@ export interface FlyerDocument {
   storeName: string
   validity: string
   theme: FlyerTheme
+  textFormat: FlyerTextFormat
   pages: FlyerPage[]
   modules: FlyerModule[]
 }
