@@ -1,0 +1,109 @@
+name: Vista previa de Vercel
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: vercel-preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    name: Publicar vista previa
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      preview_url: ${{ steps.vercel.outputs.preview_url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Desplegar el commit del PR
+        id: vercel
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          missing=()
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [[ -z "${!name}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Faltan estos valores en Secrets and variables → Actions: ${missing[*]}"
+            exit 1
+          fi
+
+          # Upload the commit without .git so deployment uses the Vercel token's identity.
+          source_dir=$(mktemp -d "$RUNNER_TEMP/vercel-preview.XXXXXX")
+          trap 'rm -rf -- "$source_dir"' EXIT
+          git archive HEAD | tar -x -C "$source_dir"
+
+          cd "$RUNNER_TEMP"
+          preview_url=$(npx --yes --package=vercel@69.0.0 vercel deploy "$source_dir" \
+            --environment preview --yes --token "$VERCEL_TOKEN")
+          if [[ ! "$preview_url" =~ ^https://[a-zA-Z0-9-]+\.vercel\.app/?$ ]]; then
+            echo "::error::Vercel no devolvió una URL de vista previa válida."
+            exit 1
+          fi
+          printf 'preview_url=%s\n' "$preview_url" >> "$GITHUB_OUTPUT"
+
+  comment:
+    name: Publicar enlace en el PR
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+        with:
+          script: |
+            const event = context.payload.pull_request;
+            const params = { ...context.repo, issue_number: event.number };
+            const { data: pull } = await github.rest.pulls.get({
+              ...context.repo, pull_number: event.number,
+            });
+            if (pull.state !== 'open' || pull.head.sha !== event.head.sha) {
+              core.info('El PR se cerró o tiene un commit más reciente.');
+              return;
+            }
+
+            const marker = '<!-- vercel-actions-preview -->';
+            const body = [
+              marker,
+              '### Vista previa de Vercel',
+              '',
+              '[Abrir la vista previa del editor](' + process.env.PREVIEW_URL + ')',
+              '',
+              'Commit `' + event.head.sha.slice(0, 7) + '`.',
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...params, per_page: 100,
+            });
+            const previous = comments.find((comment) =>
+              comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker)
+            );
+            if (previous) {
+              await github.rest.issues.updateComment({
+                ...context.repo, comment_id: previous.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({ ...params, body });
+            }
