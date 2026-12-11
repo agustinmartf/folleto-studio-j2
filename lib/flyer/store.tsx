@@ -5,6 +5,8 @@ import { createId, emptyModule, INITIAL_DOCUMENT, moduleFromProduct, PRODUCTS } 
 import { canPlace, findFreeSlot } from './grid'
 import type { DragPayload, FlyerDocument, FlyerModule, FlyerTheme, ModuleSize } from './types'
 
+type DocumentPatch = Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity' | 'textFormat'>>
+
 type DocAction =
   | { type: 'addModule'; module: FlyerModule }
   | { type: 'updateModule'; id: string; patch: Partial<FlyerModule>; coalesceKey?: string }
@@ -12,7 +14,7 @@ type DocAction =
   | { type: 'addPage'; afterId?: string; id: string }
   | { type: 'duplicatePage'; id: string; newId: string }
   | { type: 'deletePage'; id: string }
-  | { type: 'updateDocument'; patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity'>>; coalesceKey?: string }
+  | { type: 'updateDocument'; patch: DocumentPatch; coalesceKey?: string }
   | { type: 'setTheme'; theme: FlyerTheme }
 
 type HistoryAction = DocAction | { type: 'undo' } | { type: 'redo' }
@@ -124,7 +126,7 @@ interface EditorContextValue {
   addPage: () => void
   duplicatePage: (id: string) => void
   deletePage: (id: string) => void
-  updateDocument: (patch: Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity'>>, field: string) => void
+  updateDocument: (patch: DocumentPatch, field?: string) => void
   setTheme: (theme: FlyerTheme) => void
 }
 
@@ -212,7 +214,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         if (!product || !module) return
         const { id, pageId, col, row, size } = module
         const fresh = moduleFromProduct(product, { pageId, col, row, size })
-        dispatch({ type: 'updateModule', id, patch: { ...fresh, id } })
+        dispatch({ type: 'updateModule', id, patch: { ...fresh, id, title: undefined, description: undefined } })
         setSelectedModuleId(id)
       },
       moveModule: (moduleId, target) => {
@@ -265,7 +267,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'deletePage', id: pageId })
         if (selectedModule?.pageId === pageId) setSelectedModuleId(null)
       },
-      updateDocument: (patch, field) => dispatch({ type: 'updateDocument', patch, coalesceKey: `doc:${field}` }),
+      updateDocument: (patch, field) =>
+        dispatch({ type: 'updateDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
       setTheme: (theme) => dispatch({ type: 'setTheme', theme }),
     }
   }, [doc, history.past.length, history.future.length, selectedModule, selectModule, resolvedActivePage, zoom, drag, placeOrFail])

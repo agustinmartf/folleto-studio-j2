@@ -1,18 +1,22 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { getModuleText } from '@/lib/flyer/data'
 import { SIZE_LABELS } from '@/lib/flyer/grid'
-import { discountPercent, formatARS, pricePerUnit, priceWithoutTaxes } from '@/lib/flyer/pricing'
+import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
+import { DEFAULT_VAT_PCT, discountPercent, formatARS, formatNumber, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
+import { MEASURE_UNITS } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
-import type { FlyerModule, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
+import type { FlyerModule, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
 
@@ -70,15 +74,51 @@ function CalcRow({ label, value, hint, strong }: { label: string; value: string;
   )
 }
 
+function PropertySelect<T extends string>({ label, value, options, onChange }: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Select
+        items={options}
+        value={value}
+        onValueChange={(next) => {
+          if (next !== null) onChange(next)
+        }}
+      >
+        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+const LEGEND_OPTIONS = (Object.keys(PRICE_LEGENDS) as PriceLegend[]).map((value) => ({
+  value, label: PRICE_LEGENDS[value].label,
+}))
+
+const UNIT_OPTIONS = (Object.keys(MEASURE_UNITS) as MeasureUnit[]).map((value) => ({
+  value, label: `${MEASURE_UNITS[value]} (${value})`,
+}))
+
 function ModuleProperties({ module }: { module: FlyerModule }) {
   const { updateModule, resizeModule, deleteModule, duplicateModule, doc } = useEditor()
   const [notice, setNotice] = useState<string | null>(null)
   const set = (patch: Partial<FlyerModule>, field: string) => updateModule(module.id, patch, field)
 
-  const unitLabel = module.unit === 'kg' ? 'kg' : 'lt'
-  const withoutTaxes = priceWithoutTaxes(module.regularPrice)
-  const perUnitPromo = pricePerUnit(module.promoPrice, module.netContent)
-  const perUnitRegular = pricePerUnit(module.regularPrice, module.netContent)
+  const { title, description } = getModuleText(module, doc.textFormat)
+  const vatPct = module.vatPct ?? DEFAULT_VAT_PCT
+  const withoutTaxes = priceWithoutTaxes(module.regularPrice, vatPct)
+  const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
   const discount = discountPercent(module.promoPrice, module.regularPrice)
   const pageIndex = doc.pages.findIndex((p) => p.id === module.pageId)
   const promoAboveRegular = module.promoPrice > module.regularPrice
@@ -94,7 +134,7 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold">{module.title}</span>
+          <span className="truncate text-sm font-semibold">{title}</span>
           <span className="text-xs text-muted-foreground">
             {`Página ${pageIndex + 1} · Col ${module.col + 1}, Fila ${module.row + 1}`}
           </span>
@@ -146,7 +186,7 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           <Label htmlFor="module-title" className="text-xs text-muted-foreground">
             Título
           </Label>
-          <Input id="module-title" value={module.title} onChange={(e) => set({ title: e.target.value }, 'title')} />
+          <Input id="module-title" value={module.title ?? title} onChange={(e) => set({ title: e.target.value }, 'title')} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="module-description" className="text-xs text-muted-foreground">
@@ -155,59 +195,60 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           <Textarea
             id="module-description"
             rows={2}
-            value={module.description}
+            value={module.description ?? description}
             onChange={(e) => set({ description: e.target.value }, 'description')}
             className="min-h-0 resize-none"
           />
         </div>
+        {(module.title !== undefined || module.description !== undefined) && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => updateModule(module.id, { title: undefined, description: undefined })}
+          >
+            Restaurar título y descripción
+          </Button>
+        )}
       </Section>
       <Separator />
 
       <Section title="Precio">
         <div className="grid grid-cols-2 gap-3">
-          <NumberField key={`${module.id}-promo`} label="Precio promo" prefix="$" value={module.promoPrice} onChange={(v) => set({ promoPrice: v }, 'promo')} />
+          <NumberField key={`${module.id}-promo`} label="Precio oferta" prefix="$" value={module.promoPrice} onChange={(v) => set({ promoPrice: v }, 'promo')} />
           <NumberField key={`${module.id}-regular`} label="Precio regular" prefix="$" value={module.regularPrice} onChange={(v) => set({ regularPrice: v }, 'regular')} />
         </div>
-        {promoAboveRegular && <p className="text-xs text-destructive">El precio promo es mayor que el regular.</p>}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="module-legend" className="text-xs text-muted-foreground">
-            Leyenda
-          </Label>
-          <Input
-            id="module-legend"
-            value={module.legend}
-            placeholder="Ej.: llevando 2, c/u"
-            onChange={(e) => set({ legend: e.target.value }, 'legend')}
-          />
-        </div>
+        {promoAboveRegular && <p className="text-xs text-destructive">El precio oferta es mayor que el regular.</p>}
+        <PropertySelect
+          label="Leyenda"
+          value={module.legend}
+          options={LEGEND_OPTIONS}
+          onChange={(legend) => updateModule(module.id, { legend })}
+        />
         <div className="grid grid-cols-2 gap-3">
-          <NumberField key={`${module.id}-stock`} label="Stock mínimo" suffix="u." integer value={module.stock} onChange={(v) => set({ stock: v }, 'stock')} />
+          <NumberField key={`${module.id}-stock`} label="Unidades disponibles" suffix="u." integer value={module.stock} onChange={(v) => set({ stock: v }, 'stock')} />
           <NumberField
             key={`${module.id}-content`}
             label="Contenido neto"
-            suffix={unitLabel}
+            suffix={module.unit}
             min={0.001}
             value={module.netContent}
             onChange={(v) => set({ netContent: v }, 'content')}
           />
         </div>
-        <Segmented<MeasureUnit>
+        <PropertySelect
           label="Unidad de medida"
           value={module.unit}
-          onChange={(unit) => set({ unit }, 'unit')}
-          options={[
-            { value: 'kg', label: 'Kilogramo (kg)' },
-            { value: 'lt', label: 'Litro (lt)' },
-          ]}
+          onChange={(unit) => updateModule(module.id, { unit })}
+          options={UNIT_OPTIONS}
         />
       </Section>
       <Separator />
 
       <Section title="Cálculo en vivo">
         <dl className="flex flex-col gap-2.5 rounded-lg border bg-muted/50 p-3" aria-live="polite">
-          <CalcRow label="Sin impuestos nacionales" hint="Regular ÷ 1,21" value={formatARS(withoutTaxes)} strong />
-          <CalcRow label={`Precio promo por ${unitLabel}`} value={formatARS(perUnitPromo)} strong />
-          <CalcRow label={`Precio regular por ${unitLabel}`} value={formatARS(perUnitRegular)} />
+          <CalcRow label="Sin impuestos nacionales" hint={`Regular ÷ ${formatNumber(1 + vatPct / 100)}`} value={formatARS(withoutTaxes)} strong />
+          <CalcRow label={`Precio regular por ${perUnit.unit}`} value={formatARS(perUnit.value)} />
           <Separator />
           <CalcRow label="Ahorro" value={discount > 0 ? `${discount}% · ${formatARS(module.regularPrice - module.promoPrice)}` : '—'} />
         </dl>
@@ -224,6 +265,9 @@ const THEMES: { value: FlyerTheme; label: string; swatch: [string, string] }[] =
 
 function DocumentProperties() {
   const { doc, updateDocument, setTheme } = useEditor()
+  const { textFormat } = doc
+  const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
+    updateDocument({ textFormat: { ...textFormat, ...patch } })
 
   return (
     <>
@@ -252,6 +296,36 @@ function DocumentProperties() {
         </div>
       </Section>
       <Separator />
+      <Section title="Formato de texto">
+        <PropertySelect
+          label="Mayúsculas"
+          value={textFormat.uppercase ? 'uppercase' : 'original'}
+          options={[
+            { value: 'original', label: 'Tal como está escrito' },
+            { value: 'uppercase', label: 'Todo en mayúsculas' },
+          ]}
+          onChange={(value) => setTextFormat({ uppercase: value === 'uppercase' })}
+        />
+        <PropertySelect
+          label="Envases y unidades"
+          value={textFormat.abbreviate ? 'short' : 'full'}
+          options={[
+            { value: 'short', label: 'Abreviados' },
+            { value: 'full', label: 'Nombres completos' },
+          ]}
+          onChange={(value) => setTextFormat({ abbreviate: value === 'short' })}
+        />
+        <PropertySelect<FlyerTextFormat['separator']>
+          label="Separador del varietal"
+          value={textFormat.separator}
+          options={[
+            { value: 'comma', label: 'Coma (,)' },
+            { value: 'dash', label: 'Raya (—)' },
+          ]}
+          onChange={(separator) => setTextFormat({ separator })}
+        />
+      </Section>
+      <Separator />
       <Section title="Tema del folleto">
         <div role="radiogroup" aria-label="Tema del folleto" className="grid grid-cols-3 gap-2">
           {THEMES.map((theme) => (
@@ -274,9 +348,6 @@ function DocumentProperties() {
             </button>
           ))}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Cada tema redefine las variables CSS del folleto (colores, radios y espaciados) en <code className="font-mono">globals.css</code>.
-        </p>
       </Section>
     </>
   )
