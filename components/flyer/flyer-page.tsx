@@ -21,7 +21,17 @@ function gridArea(col: number, row: number, size: ModuleSize) {
   return { gridColumn: `${col + 1} / span ${w}`, gridRow: `${row + 1} / span ${h}` }
 }
 
-export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; pageNumber: number; totalPages: number }) {
+export function FlyerPage({
+  pageId,
+  pageNumber,
+  totalPages,
+  exportMode = false,
+}: {
+  pageId: string
+  pageNumber: number
+  totalPages: number
+  exportMode?: boolean
+}) {
   const editor = useEditor()
   const { doc, drag, zoom, selectedModuleId, activePageId } = editor
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null)
@@ -62,15 +72,20 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
   return (
     <article
       aria-label={`Página ${pageNumber}`}
-      onClick={() => editor.setActivePageId(pageId)}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHover(null)
-      }}
+      onClick={exportMode ? undefined : () => editor.setActivePageId(pageId)}
+      onDragLeave={
+        exportMode
+          ? undefined
+          : (event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHover(null)
+            }
+      }
       className={cn(
-        'flyer-page flex shrink-0 flex-col bg-flyer-paper shadow-sm ring-1 ring-foreground/5 transition-shadow',
-        activePageId === pageId && 'shadow-lg ring-2 ring-primary/40 print:ring-0',
+        'flyer-page flex shrink-0 flex-col bg-flyer-paper',
+        !exportMode && 'shadow-sm ring-1 ring-foreground/5 transition-shadow',
+        !exportMode && activePageId === pageId && 'shadow-lg ring-2 ring-primary/40 print:ring-0',
       )}
-      style={{ width: A4_WIDTH, height: A4_HEIGHT, zoom }}
+      style={{ width: A4_WIDTH, height: A4_HEIGHT, zoom: exportMode ? 1 : zoom }}
     >
       <header className="flex items-end justify-between bg-flyer-primary px-flyer-pad pt-5 pb-4 text-flyer-primary-foreground">
         <div className="flex flex-col gap-1">
@@ -92,21 +107,22 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
           gridTemplateRows: `repeat(${GRID_ROWS}, minmax(0, 1fr))`,
         }}
       >
-        {CELLS.map(({ col, row }) => (
-          <div
-            key={`${col}-${row}`}
-            style={gridArea(col, row, '1x1')}
-            onDragOver={(e) => handleCellDragOver(e, col, row)}
-            onDrop={(e) => handleCellDrop(e, col, row)}
-            onClick={() => editor.selectModule(null)}
-            className={cn(
-              'rounded-flyer border border-dashed border-foreground/10 print:border-transparent',
-              dragSize && 'border-primary/30 bg-primary/5',
-            )}
-          />
-        ))}
+        {!exportMode &&
+          CELLS.map(({ col, row }) => (
+            <div
+              key={`${col}-${row}`}
+              style={gridArea(col, row, '1x1')}
+              onDragOver={(e) => handleCellDragOver(e, col, row)}
+              onDrop={(e) => handleCellDrop(e, col, row)}
+              onClick={() => editor.selectModule(null)}
+              className={cn(
+                'rounded-flyer border border-dashed border-foreground/10 print:border-transparent',
+                dragSize && 'border-primary/30 bg-primary/5',
+              )}
+            />
+          ))}
 
-        {hover && dragSize && (
+        {!exportMode && hover && dragSize && (
           <div
             aria-hidden="true"
             style={gridArea(hover.col, hover.row, dragSize)}
@@ -120,6 +136,13 @@ export function FlyerPage({ pageId, pageNumber, totalPages }: { pageId: string; 
         {modules.map((module) => {
           const selected = module.id === selectedModuleId
           const { title, description } = getModuleText(module, doc.textFormat)
+          if (exportMode) {
+            return (
+              <div key={module.id} style={gridArea(module.col, module.row, module.size)} className="relative z-10 rounded-flyer">
+                <FlyerModuleCard module={module} title={title} description={description} />
+              </div>
+            )
+          }
           return (
             <div
               key={module.id}
