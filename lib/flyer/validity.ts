@@ -1,6 +1,5 @@
 import type { FlyerDocument } from './types'
 
-const fullDate = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
 const dayAndMonth = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' })
 
 export function toCalendarDate(value: string) {
@@ -18,12 +17,10 @@ export function getValidityLabel({ validityRange, validity }: Pick<FlyerDocument
   if (!validityRange) return validity ?? ''
   const start = toCalendarDate(validityRange.start)
   const end = toCalendarDate(validityRange.end)
-  if (validityRange.start === validityRange.end) return `Válido el ${fullDate.format(start)}`
+  if (validityRange.start === validityRange.end) return `Válido el ${dayAndMonth.format(start)}`
 
-  const sameYear = start.getFullYear() === end.getFullYear()
-  const startLabel = sameYear && start.getMonth() === end.getMonth()
-    ? start.getDate()
-    : (sameYear ? dayAndMonth : fullDate).format(start)
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
+  const startLabel = sameMonth ? start.getDate() : dayAndMonth.format(start)
 
-  return `Válido del ${startLabel} al ${fullDate.format(end)}`
+  return `Válido del ${startLabel} al ${dayAndMonth.format(end)}`
 }

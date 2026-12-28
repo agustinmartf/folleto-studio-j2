@@ -14,13 +14,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { getModuleText } from '@/lib/flyer/data'
 import { SIZE_LABELS } from '@/lib/flyer/grid'
-import { getLegalTemplate, renderLegalText, VALIDITY_TOKEN } from '@/lib/flyer/page-styles'
+import { getLegalTemplate, VALIDITY_TOKEN } from '@/lib/flyer/page-styles'
 import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
 import { DEFAULT_VAT_PCT, discountPercent, formatARS, formatNumber, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
 import { MEASURE_UNITS } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerModule, FlyerPageStyle, FlyerPriceFormat, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
-import { getValidityLabel } from '@/lib/flyer/validity'
 import { ValidityField } from './validity-field'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
@@ -282,7 +281,6 @@ function LegalTextField() {
   const { doc, updateDocument } = useEditor()
   const field = useRef<HTMLTextAreaElement>(null)
   const template = getLegalTemplate(doc)
-  const resolvedText = renderLegalText(template, getValidityLabel(doc))
 
   function insertValidity() {
     const input = field.current
@@ -319,19 +317,9 @@ function LegalTextField() {
         ref={field}
         id="legal-text"
         rows={4}
-        aria-describedby="legal-text-hint"
         value={template}
         onChange={(e) => updateDocument({ legalTemplate: e.target.value }, 'legalTemplate')}
       />
-      <p id="legal-text-hint" className="text-xs text-muted-foreground">
-        Mové {VALIDITY_TOKEN} dentro del texto para cambiar dónde aparece la fecha.
-      </p>
-      {resolvedText && (
-        <div className="rounded-md bg-muted p-2 text-xs">
-          <p className="mb-1 font-medium">Vista previa del pie</p>
-          <p className="whitespace-pre-line text-muted-foreground">{resolvedText}</p>
-        </div>
-      )}
     </div>
   )
 }
