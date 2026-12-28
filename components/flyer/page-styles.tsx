@@ -1,4 +1,5 @@
-import { DEFAULT_LEGAL_TEXT } from '@/lib/flyer/page-styles'
+import { getLegalTemplate, renderLegalText } from '@/lib/flyer/page-styles'
+import { getValidityLabel } from '@/lib/flyer/validity'
 import type { FlyerDocument, FlyerPageStyle } from '@/lib/flyer/types'
 import { FlyerModuleCard } from './flyer-module-card'
 
@@ -15,7 +16,7 @@ function BasicHeader({ doc, pageNumber, totalPages }: {
       </div>
       <div className="flex flex-col items-end gap-1 text-right">
         <span className="rounded-flyer bg-flyer-accent px-2 py-1 font-flyer-display text-lg font-bold uppercase leading-none text-flyer-accent-foreground">
-          {doc.validity}
+          {getValidityLabel(doc)}
         </span>
         <span className="text-[10px] opacity-80">{`Página ${pageNumber} de ${totalPages}`}</span>
       </div>
@@ -24,12 +25,12 @@ function BasicHeader({ doc, pageNumber, totalPages }: {
 }
 
 function BasicFooter({ doc }: { doc: FlyerDocument }) {
-  const legalText = doc.legalText ?? DEFAULT_LEGAL_TEXT
+  const legalText = renderLegalText(getLegalTemplate(doc), getValidityLabel(doc))
   if (!legalText.trim()) return null
 
   return (
     <footer className="whitespace-pre-line px-flyer-pad pb-4 text-[8px] leading-snug text-flyer-muted">
-      {[doc.validity, legalText].filter(Boolean).join(' ')}
+      {legalText}
     </footer>
   )
 }

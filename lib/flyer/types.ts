@@ -57,14 +57,21 @@ export interface FlyerPage {
   id: string
 }
 
+export interface FlyerValidityRange {
+  start: string
+  end: string
+}
+
 export interface FlyerDocument {
   name: string
   storeName: string
-  validity: string
+  validity?: string
+  validityRange?: FlyerValidityRange
   theme: FlyerTheme
   pageStyle?: FlyerPageStyle
   priceFormat?: FlyerPriceFormat
   legalText?: string
+  legalTemplate?: string
   textFormat: FlyerTextFormat
   pages: FlyerPage[]
   modules: FlyerModule[]
