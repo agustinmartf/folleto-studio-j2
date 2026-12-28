@@ -224,7 +224,6 @@ export function TopBar() {
         <div
           ref={exportContainerRef}
           aria-hidden="true"
-          data-flyer-theme={exportDocument.theme}
           className="pointer-events-none fixed left-[-100000px] top-0 print:hidden"
         >
           {exportDocument.pages.map((page, index) => (

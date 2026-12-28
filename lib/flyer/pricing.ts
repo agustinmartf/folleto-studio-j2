@@ -1,4 +1,4 @@
-import type { MeasureUnit } from './types'
+import type { FlyerPriceFormat, MeasureUnit } from './types'
 
 export const DEFAULT_VAT_PCT = 21
 
@@ -9,18 +9,36 @@ const currency = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
 })
 
+const compactCurrency = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  useGrouping: false,
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+  trailingZeroDisplay: 'stripIfInteger',
+})
+
 const plain = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 })
 
-export function formatARS(value: number) {
-  return Number.isFinite(value) ? currency.format(value) : '—'
+export function formatARS(value: number, format: FlyerPriceFormat = 'standard') {
+  const formatter = format === 'compact' ? compactCurrency : currency
+  return Number.isFinite(value) ? formatter.format(value) : '—'
 }
 
 export function formatNumber(value: number) {
   return plain.format(value)
 }
 
-export function splitPrice(value: number) {
+export function splitPrice(value: number, format: FlyerPriceFormat = 'standard') {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0
+  if (format === 'compact') {
+    const parts = compactCurrency.formatToParts(safe)
+    return {
+      integer: parts.find((part) => part.type === 'integer')?.value ?? '0',
+      cents: parts.filter((part) => part.type === 'decimal' || part.type === 'fraction').map((part) => part.value).join(''),
+    }
+  }
+
   const [integer, cents] = safe.toFixed(2).split('.')
   return {
     integer: new Intl.NumberFormat('es-AR').format(Number(integer)),

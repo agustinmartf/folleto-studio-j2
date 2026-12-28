@@ -1,22 +1,26 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
+import { PAGE_STYLES, resolvePageStyle } from '@/components/flyer/page-styles'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { getModuleText } from '@/lib/flyer/data'
 import { SIZE_LABELS } from '@/lib/flyer/grid'
+import { getLegalTemplate, VALIDITY_TOKEN } from '@/lib/flyer/page-styles'
 import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
 import { DEFAULT_VAT_PCT, discountPercent, formatARS, formatNumber, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
 import { MEASURE_UNITS } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
-import type { FlyerModule, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
+import type { FlyerModule, FlyerPageStyle, FlyerPriceFormat, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
+import { ValidityField } from './validity-field'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
 
@@ -77,7 +81,7 @@ function CalcRow({ label, value, hint, strong }: { label: string; value: string;
 function PropertySelect<T extends string>({ label, value, options, onChange }: {
   label: string
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; disabled?: boolean }[]
   onChange: (value: T) => void
 }) {
   const id = useId()
@@ -94,7 +98,7 @@ function PropertySelect<T extends string>({ label, value, options, onChange }: {
         <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>{option.label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -181,6 +185,16 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
       </Section>
       <Separator />
 
+      <Section title="Apariencia">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="module-featured">Destacado</Label>
+          <Switch
+            id="module-featured"
+            checked={module.featured ?? false}
+            onCheckedChange={(featured) => updateModule(module.id, { featured })}
+          />
+        </div>
+      </Section>
       <Section title="Contenido">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="module-title" className="text-xs text-muted-foreground">
@@ -263,9 +277,57 @@ const THEMES: { value: FlyerTheme; label: string; swatch: [string, string] }[] =
   { value: 'noche', label: 'Noche', swatch: ['oklch(0.27 0.04 260)', 'oklch(0.62 0.2 25)'] },
 ]
 
+function LegalTextField() {
+  const { doc, updateDocument } = useEditor()
+  const field = useRef<HTMLTextAreaElement>(null)
+  const template = getLegalTemplate(doc)
+
+  function insertValidity() {
+    const input = field.current
+    if (!input) return
+    const { selectionStart, selectionEnd } = input
+    const before = template.slice(0, selectionStart)
+    const after = template.slice(selectionEnd)
+    const prefix = before && /[\p{L}\p{N}_]$/u.test(before) ? ' ' : ''
+    const suffix = /^[\p{L}\p{N}_]/u.test(after) ? ' ' : ''
+    const insert = prefix + VALIDITY_TOKEN + suffix
+    updateDocument({ legalTemplate: before + insert + after })
+    requestAnimationFrame(() => {
+      input.focus()
+      input.setSelectionRange(selectionStart + insert.length, selectionStart + insert.length)
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="legal-text" className="text-xs text-muted-foreground">Texto legal</Label>
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          aria-label="Insertar vigencia"
+          className="rounded-full"
+          onClick={insertValidity}
+        >
+          {VALIDITY_TOKEN}
+        </Button>
+      </div>
+      <Textarea
+        ref={field}
+        id="legal-text"
+        rows={4}
+        value={template}
+        onChange={(e) => updateDocument({ legalTemplate: e.target.value }, 'legalTemplate')}
+      />
+    </div>
+  )
+}
+
 function DocumentProperties() {
   const { doc, updateDocument, setTheme } = useEditor()
   const { textFormat } = doc
+  const pageStyle = resolvePageStyle(doc.pageStyle)
   const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
     updateDocument({ textFormat: { ...textFormat, ...patch } })
 
@@ -288,15 +350,20 @@ function DocumentProperties() {
           </Label>
           <Input id="store-name" value={doc.storeName} onChange={(e) => updateDocument({ storeName: e.target.value }, 'store')} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="validity" className="text-xs text-muted-foreground">
-            Vigencia
-          </Label>
-          <Input id="validity" value={doc.validity} onChange={(e) => updateDocument({ validity: e.target.value }, 'validity')} />
-        </div>
+        <ValidityField />
+        <LegalTextField />
       </Section>
       <Separator />
-      <Section title="Formato de texto">
+      <Section title="Formato de texto y precios">
+        <PropertySelect<FlyerPriceFormat>
+          label="Importes del folleto"
+          value={doc.priceFormat ?? 'standard'}
+          options={[
+            { value: 'standard', label: 'Habitual' },
+            { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
+          ]}
+          onChange={(priceFormat) => updateDocument({ priceFormat })}
+        />
         <PropertySelect
           label="Mayúsculas"
           value={textFormat.uppercase ? 'uppercase' : 'original'}
@@ -326,28 +393,41 @@ function DocumentProperties() {
         />
       </Section>
       <Separator />
-      <Section title="Tema del folleto">
-        <div role="radiogroup" aria-label="Tema del folleto" className="grid grid-cols-3 gap-2">
-          {THEMES.map((theme) => (
-            <button
-              key={theme.value}
-              type="button"
-              role="radio"
-              aria-checked={doc.theme === theme.value}
-              onClick={() => setTheme(theme.value)}
-              className={cn(
-                'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                doc.theme === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
-                <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
-                <span className="flex-1" style={{ background: theme.swatch[1] }} />
-              </span>
-              {theme.label}
-            </button>
-          ))}
-        </div>
+      <Section title="Diseño del folleto">
+        <PropertySelect<FlyerPageStyle | 'imprecionante'>
+          label="Estilo de página"
+          value={pageStyle}
+          options={[
+            { value: 'basic', label: PAGE_STYLES.basic.label },
+            { value: 'imprecionante', label: 'Imprecionante · Próximamente', disabled: true },
+          ]}
+          onChange={(value) => {
+            if (value !== 'imprecionante' && value !== pageStyle) updateDocument({ pageStyle: value })
+          }}
+        />
+        {PAGE_STYLES[pageStyle].usesPalette && (
+          <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
+            {THEMES.map((theme) => (
+              <button
+                key={theme.value}
+                type="button"
+                role="radio"
+                aria-checked={doc.theme === theme.value}
+                onClick={() => setTheme(theme.value)}
+                className={cn(
+                  'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  doc.theme === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
+                )}
+              >
+                <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
+                  <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
+                  <span className="flex-1" style={{ background: theme.swatch[1] }} />
+                </span>
+                {theme.label}
+              </button>
+            ))}
+          </div>
+        )}
       </Section>
     </>
   )

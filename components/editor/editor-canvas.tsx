@@ -15,7 +15,6 @@ export function EditorCanvas() {
       className="min-w-0 flex-1 overflow-auto bg-canvas print:overflow-visible print:bg-transparent"
     >
       <div
-        data-flyer-theme={doc.theme}
         onClick={(event) => {
           if (event.target === event.currentTarget) selectModule(null)
         }}

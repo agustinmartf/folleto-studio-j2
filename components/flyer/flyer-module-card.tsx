@@ -2,18 +2,25 @@ import Image from 'next/image'
 import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
-import type { FlyerModule } from '@/lib/flyer/types'
+import type { FlyerModule, FlyerPriceFormat } from '@/lib/flyer/types'
 import { FlyerPrice } from './flyer-price'
 
-export function FlyerModuleCard({ module, title, description, eagerImage = false }: { module: FlyerModule; title: string; description: string; eagerImage?: boolean }) {
+export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: {
+  module: FlyerModule
+  title: string
+  description: string
+  priceFormat?: FlyerPriceFormat
+  eagerImage?: boolean
+}) {
   const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
 
   return (
     <div
+      data-featured={module.featured || undefined}
       className={cn(
-        'flex size-full overflow-hidden rounded-flyer border border-flyer-ink/10 bg-flyer-paper text-flyer-ink',
+        'flex size-full overflow-hidden rounded-flyer border border-flyer-ink/10 bg-flyer-paper data-[featured=true]:border-flyer-primary text-flyer-ink',
         isWide ? 'flex-row' : 'flex-col',
       )}
     >
@@ -45,7 +52,7 @@ export function FlyerModuleCard({ module, title, description, eagerImage = false
         <div className="flex flex-col">
           <h3
             className={cn(
-              'line-clamp-2 font-display font-bold leading-none text-balance',
+              'line-clamp-2 font-flyer-display font-bold leading-none text-balance',
               isWide || isTall ? 'text-2xl' : 'text-lg',
             )}
           >
@@ -57,17 +64,18 @@ export function FlyerModuleCard({ module, title, description, eagerImage = false
         <FlyerPrice
           promoPrice={module.promoPrice}
           legend={module.legend}
+          priceFormat={priceFormat}
           size={isWide || isTall ? 'lg' : 'md'}
         />
 
         <p className="text-[8px] leading-tight text-flyer-muted">
-          <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice)}`}</span>
+          <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice, priceFormat)}`}</span>
           {' / '}
-          <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct))}`}</span>
+          <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct), priceFormat)}`}</span>
           {Number.isFinite(perUnit.value) && (
             <>
               {' / '}
-              <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value)}`}</span>
+              <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`}</span>
             </>
           )}
           {' / '}

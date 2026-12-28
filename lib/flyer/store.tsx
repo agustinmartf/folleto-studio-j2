@@ -5,7 +5,7 @@ import { createId, emptyModule, INITIAL_DOCUMENT, moduleFromProduct, PRODUCTS } 
 import { canPlace, findFreeSlot } from './grid'
 import type { DragPayload, FlyerDocument, FlyerModule, FlyerTheme, ModuleSize } from './types'
 
-type DocumentPatch = Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validity' | 'textFormat'>>
+type DocumentPatch = Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validityRange' | 'textFormat' | 'pageStyle' | 'priceFormat' | 'legalTemplate'>>
 
 type DocAction =
   | { type: 'addModule'; module: FlyerModule }
