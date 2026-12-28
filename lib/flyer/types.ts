@@ -5,6 +5,9 @@ export type MeasureUnit = 'gr' | 'kg' | 'ml' | 'lt' | 'un'
 export type Packaging = 'botella' | 'doypack' | 'paquete' | 'brik' | 'pote' | 'lata' | 'caja' | 'pouch' | 'sachet'
 export type FlyerTheme = 'clasico' | 'fresco' | 'noche'
 
+export type FlyerPageStyle = 'basic'
+export type FlyerPriceFormat = 'standard' | 'compact'
+
 export interface FlyerTextFormat {
   uppercase: boolean
   abbreviate: boolean
@@ -37,6 +40,7 @@ export interface FlyerModule {
   col: number
   row: number
   size: ModuleSize
+  featured?: boolean
   title?: string
   description?: string
   image: string | null
@@ -58,6 +62,9 @@ export interface FlyerDocument {
   storeName: string
   validity: string
   theme: FlyerTheme
+  pageStyle?: FlyerPageStyle
+  priceFormat?: FlyerPriceFormat
+  legalText?: string
   textFormat: FlyerTextFormat
   pages: FlyerPage[]
   modules: FlyerModule[]

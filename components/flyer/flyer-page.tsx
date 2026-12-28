@@ -6,7 +6,7 @@ import { getModuleText } from '@/lib/flyer/data'
 import { canPlace, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerDocument, FlyerModule, ModuleSize } from '@/lib/flyer/types'
-import { FlyerModuleCard } from './flyer-module-card'
+import { PAGE_STYLES, resolvePageStyle } from './page-styles'
 
 export const A4_WIDTH = 794
 export const A4_HEIGHT = 1123
@@ -36,6 +36,8 @@ export function FlyerPage({
   const { drag, zoom, selectedModuleId, activePageId } = editor
   const exportMode = exportDocument !== undefined
   const doc = exportDocument ?? editor.doc
+  const pageStyle = resolvePageStyle(doc.pageStyle)
+  const { Header, Footer, ModuleCard, usesPalette } = PAGE_STYLES[pageStyle]
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null)
   const modules = doc.modules.filter((m) => m.pageId === pageId)
 
@@ -73,6 +75,8 @@ export function FlyerPage({
 
   return (
     <article
+      data-flyer-style={pageStyle}
+      data-flyer-theme={usesPalette ? doc.theme : undefined}
       aria-label={`Página ${pageNumber}`}
       onClick={exportMode ? undefined : () => editor.setActivePageId(pageId)}
       onDragLeave={
@@ -89,18 +93,7 @@ export function FlyerPage({
       )}
       style={{ width: A4_WIDTH, height: A4_HEIGHT, zoom: exportMode ? 1 : zoom }}
     >
-      <header className="flex items-end justify-between bg-flyer-primary px-flyer-pad pt-5 pb-4 text-flyer-primary-foreground">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-widest opacity-80">Ofertas de la semana</span>
-          <span className="font-display text-5xl font-extrabold uppercase leading-none">{doc.storeName}</span>
-        </div>
-        <div className="flex flex-col items-end gap-1 text-right">
-          <span className="rounded-flyer bg-flyer-accent px-2 py-1 font-display text-lg font-bold uppercase leading-none text-flyer-accent-foreground">
-            {doc.validity}
-          </span>
-          <span className="text-[10px] opacity-80">{`Página ${pageNumber} de ${totalPages}`}</span>
-        </div>
-      </header>
+      <Header doc={doc} pageNumber={pageNumber} totalPages={totalPages} />
 
       <div
         className="grid min-h-0 flex-1 gap-flyer-gap p-flyer-pad"
@@ -141,7 +134,7 @@ export function FlyerPage({
           if (exportMode) {
             return (
               <div key={module.id} style={gridArea(module.col, module.row, module.size)} className="relative z-10 rounded-flyer">
-                <FlyerModuleCard module={module} title={title} description={description} eagerImage />
+                <ModuleCard module={module} title={title} description={description} priceFormat={doc.priceFormat} eagerImage />
               </div>
             )
           }
@@ -189,15 +182,13 @@ export function FlyerPage({
                 drag?.kind === 'module' && drag.moduleId === module.id && 'opacity-40',
               )}
             >
-              <FlyerModuleCard module={module} title={title} description={description} />
+              <ModuleCard module={module} title={title} description={description} priceFormat={doc.priceFormat} />
             </div>
           )
         })}
       </div>
 
-      <footer className="px-flyer-pad pb-4 text-[8px] leading-snug text-flyer-muted">
-        {`${doc.validity} o hasta agotar stock. Las cantidades mínimas por sucursal se informan en cada producto. Imágenes ilustrativas. Precios sin impuestos nacionales según Ley 27.743 (Régimen de Transparencia Fiscal al Consumidor).`}
-      </footer>
+      <Footer doc={doc} />
     </article>
   )
 }

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
+import { PAGE_STYLES, resolvePageStyle } from '@/components/flyer/page-styles'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,11 +13,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { getModuleText } from '@/lib/flyer/data'
 import { SIZE_LABELS } from '@/lib/flyer/grid'
+import { DEFAULT_LEGAL_TEXT } from '@/lib/flyer/page-styles'
 import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
 import { DEFAULT_VAT_PCT, discountPercent, formatARS, formatNumber, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
 import { MEASURE_UNITS } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
-import type { FlyerModule, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
+import type { FlyerModule, FlyerPageStyle, FlyerPriceFormat, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize } from '@/lib/flyer/types'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
 
@@ -77,7 +79,7 @@ function CalcRow({ label, value, hint, strong }: { label: string; value: string;
 function PropertySelect<T extends string>({ label, value, options, onChange }: {
   label: string
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; disabled?: boolean }[]
   onChange: (value: T) => void
 }) {
   const id = useId()
@@ -94,7 +96,7 @@ function PropertySelect<T extends string>({ label, value, options, onChange }: {
         <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>{option.label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -181,6 +183,17 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
       </Section>
       <Separator />
 
+      <Section title="Apariencia">
+        <PropertySelect
+          label="Destacado"
+          value={module.featured ? 'featured' : 'standard'}
+          options={[
+            { value: 'standard', label: 'Estándar' },
+            { value: 'featured', label: 'Destacado' },
+          ]}
+          onChange={(value) => updateModule(module.id, { featured: value === 'featured' })}
+        />
+      </Section>
       <Section title="Contenido">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="module-title" className="text-xs text-muted-foreground">
@@ -266,6 +279,7 @@ const THEMES: { value: FlyerTheme; label: string; swatch: [string, string] }[] =
 function DocumentProperties() {
   const { doc, updateDocument, setTheme } = useEditor()
   const { textFormat } = doc
+  const pageStyle = resolvePageStyle(doc.pageStyle)
   const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
     updateDocument({ textFormat: { ...textFormat, ...patch } })
 
@@ -294,6 +308,28 @@ function DocumentProperties() {
           </Label>
           <Input id="validity" value={doc.validity} onChange={(e) => updateDocument({ validity: e.target.value }, 'validity')} />
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="legal-text" className="text-xs text-muted-foreground">Texto legal</Label>
+          <Textarea
+            id="legal-text"
+            aria-describedby="legal-text-hint"
+            value={doc.legalText ?? DEFAULT_LEGAL_TEXT}
+            onChange={(e) => updateDocument({ legalText: e.target.value }, 'legalText')}
+          />
+          <p id="legal-text-hint" className="text-xs text-muted-foreground">La vigencia se agrega al comienzo del pie.</p>
+        </div>
+      </Section>
+      <Separator />
+      <Section title="Formato de precios">
+        <PropertySelect<FlyerPriceFormat>
+          label="Importes del folleto"
+          value={doc.priceFormat ?? 'standard'}
+          options={[
+            { value: 'standard', label: 'Habitual' },
+            { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
+          ]}
+          onChange={(priceFormat) => updateDocument({ priceFormat })}
+        />
       </Section>
       <Separator />
       <Section title="Formato de texto">
@@ -326,28 +362,41 @@ function DocumentProperties() {
         />
       </Section>
       <Separator />
-      <Section title="Tema del folleto">
-        <div role="radiogroup" aria-label="Tema del folleto" className="grid grid-cols-3 gap-2">
-          {THEMES.map((theme) => (
-            <button
-              key={theme.value}
-              type="button"
-              role="radio"
-              aria-checked={doc.theme === theme.value}
-              onClick={() => setTheme(theme.value)}
-              className={cn(
-                'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                doc.theme === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
-                <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
-                <span className="flex-1" style={{ background: theme.swatch[1] }} />
-              </span>
-              {theme.label}
-            </button>
-          ))}
-        </div>
+      <Section title="Diseño del folleto">
+        <PropertySelect<FlyerPageStyle | 'imprecionante'>
+          label="Estilo de página"
+          value={pageStyle}
+          options={[
+            { value: 'basic', label: PAGE_STYLES.basic.label },
+            { value: 'imprecionante', label: 'Imprecionante · Próximamente', disabled: true },
+          ]}
+          onChange={(value) => {
+            if (value !== 'imprecionante' && value !== pageStyle) updateDocument({ pageStyle: value })
+          }}
+        />
+        {PAGE_STYLES[pageStyle].usesPalette && (
+          <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
+            {THEMES.map((theme) => (
+              <button
+                key={theme.value}
+                type="button"
+                role="radio"
+                aria-checked={doc.theme === theme.value}
+                onClick={() => setTheme(theme.value)}
+                className={cn(
+                  'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  doc.theme === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
+                )}
+              >
+                <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
+                  <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
+                  <span className="flex-1" style={{ background: theme.swatch[1] }} />
+                </span>
+                {theme.label}
+              </button>
+            ))}
+          </div>
+        )}
       </Section>
     </>
   )

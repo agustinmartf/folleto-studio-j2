@@ -133,6 +133,7 @@ export const INITIAL_DOCUMENT: FlyerDocument = {
   storeName: 'Mercado Central',
   validity: 'Válido del 10 al 16 de diciembre',
   theme: 'clasico',
+  pageStyle: 'basic',
   textFormat: { uppercase: false, abbreviate: true, separator: 'comma' },
   pages: [{ id: 'page-1' }, { id: 'page-2' }],
   modules: [
