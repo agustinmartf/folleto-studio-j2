@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
 import { PAGE_STYLES, resolvePageStyle } from '@/components/flyer/page-styles'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -19,7 +20,7 @@ import { PRICE_LEGENDS, type PriceLegend } from '@/lib/flyer/price-legends'
 import { DEFAULT_VAT_PCT, discountPercent, formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/pricing'
 import { DEFAULT_TITLE_TEMPLATE, defaultDescriptionTemplate, MEASURE_UNITS, MODULE_TEXT_VARIABLES, PACKAGING } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
-import type { FlyerModule, FlyerPageStyle, FlyerPriceFormat, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize, Packaging } from '@/lib/flyer/types'
+import type { FlyerDocument, FlyerModule, FlyerPageStyle, FlyerPriceFormat, FlyerTextFormat, FlyerTheme, MeasureUnit, ModuleSize, Packaging } from '@/lib/flyer/types'
 import { ValidityField } from './validity-field'
 import { SizeDiagram } from './modules-tab'
 import { NumberField } from './number-field'
@@ -326,12 +327,137 @@ function TemplateField({ label, template, variables, rows, onChange }: {
   )
 }
 
+type FlyerFormatDraft = Partial<Pick<FlyerDocument, 'textFormat' | 'priceFormat' | 'pageStyle' | 'theme'>>
+
+function FlyerFormatDialog() {
+  const { doc, updateDocument } = useEditor()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<FlyerFormatDraft>({})
+  const textFormat = draft.textFormat ?? doc.textFormat
+  const pageStyle = resolvePageStyle(draft.pageStyle ?? doc.pageStyle)
+  const themeValue = draft.theme ?? doc.theme
+
+  const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
+    setDraft((current) => ({ ...current, textFormat: { ...doc.textFormat, ...current.textFormat, ...patch } }))
+
+  function save() {
+    if (Object.keys(draft).length > 0) updateDocument(draft)
+    setOpen(false)
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft({})
+        setOpen(next)
+      }}
+    >
+      <DialogTrigger render={<Button type="button" variant="outline" className="self-start" />}>
+        Formato del folleto...
+      </DialogTrigger>
+      <DialogContent
+        aria-modal="true"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-lg print:hidden"
+        showCloseButton={false}
+      >
+        <DialogHeader className="shrink-0 border-b p-panel">
+          <DialogTitle>Formato del folleto</DialogTitle>
+        </DialogHeader>
+        <div className="min-h-0 overflow-y-auto">
+          <Section title="Formato de texto y precios">
+            <PropertySelect<FlyerPriceFormat>
+              label="Importes del folleto"
+              value={draft.priceFormat ?? doc.priceFormat ?? 'standard'}
+              options={[
+                { value: 'standard', label: 'Habitual' },
+                { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
+              ]}
+              onChange={(priceFormat) => setDraft((current) => ({ ...current, priceFormat }))}
+            />
+            <PropertySelect
+              label="Mayúsculas"
+              value={textFormat.uppercase ? 'uppercase' : 'original'}
+              options={[
+                { value: 'original', label: 'Tal como está escrito' },
+                { value: 'uppercase', label: 'Todo en mayúsculas' },
+              ]}
+              onChange={(value) => setTextFormat({ uppercase: value === 'uppercase' })}
+            />
+            <PropertySelect
+              label="Envases y unidades"
+              value={textFormat.abbreviate === undefined ? 'symbol' : textFormat.abbreviate ? 'short' : 'full'}
+              options={[
+                { value: 'symbol', label: 'Envase completo y unidad con símbolo' },
+                { value: 'short', label: 'Abreviados' },
+                { value: 'full', label: 'Nombres completos' },
+              ]}
+              onChange={(value) => setTextFormat({ abbreviate: value === 'symbol' ? undefined : value === 'short' })}
+            />
+            <TemplateField
+              label="Formato del título"
+              template={textFormat.titleTemplate ?? DEFAULT_TITLE_TEMPLATE}
+              variables={MODULE_TEXT_VARIABLES}
+              rows={2}
+              onChange={(titleTemplate) => setTextFormat({ titleTemplate })}
+            />
+            <TemplateField
+              label="Formato de la descripción"
+              template={textFormat.descriptionTemplate ?? defaultDescriptionTemplate(textFormat)}
+              variables={MODULE_TEXT_VARIABLES}
+              rows={2}
+              onChange={(descriptionTemplate) => setTextFormat({ descriptionTemplate })}
+            />
+          </Section>
+          <Separator />
+          <Section title="Diseño del folleto">
+            <PropertySelect<FlyerPageStyle | 'imprecionante'>
+              label="Estilo de página"
+              value={pageStyle}
+              options={[
+                { value: 'basic', label: PAGE_STYLES.basic.label },
+                { value: 'imprecionante', label: 'Imprecionante · Próximamente', disabled: true },
+              ]}
+              onChange={(value) => {
+                if (value !== 'imprecionante' && value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
+              }}
+            />
+            {PAGE_STYLES[pageStyle].usesPalette && (
+              <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
+                {THEMES.map((theme) => (
+                  <button
+                    key={theme.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={themeValue === theme.value}
+                    onClick={() => setDraft((current) => ({ ...current, theme: theme.value }))}
+                    className={cn(
+                      'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                      themeValue === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
+                      <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
+                      <span className="flex-1" style={{ background: theme.swatch[1] }} />
+                    </span>
+                    {theme.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Section>
+        </div>
+        <DialogFooter className="m-0 shrink-0 p-panel">
+          <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+          <Button type="button" onClick={save}>Guardar cambios</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function DocumentProperties() {
-  const { doc, updateDocument, setTheme } = useEditor()
-  const { textFormat } = doc
-  const pageStyle = resolvePageStyle(doc.pageStyle)
-  const setTextFormat = (patch: Partial<FlyerTextFormat>, field?: string) =>
-    updateDocument({ textFormat: { ...textFormat, ...patch } }, field)
+  const { doc, updateDocument } = useEditor()
 
   return (
     <>
@@ -360,88 +486,7 @@ function DocumentProperties() {
           rows={4}
           onChange={(legalTemplate, typing) => updateDocument({ legalTemplate }, typing ? 'legalTemplate' : undefined)}
         />
-      </Section>
-      <Separator />
-      <Section title="Formato de texto y precios">
-        <PropertySelect<FlyerPriceFormat>
-          label="Importes del folleto"
-          value={doc.priceFormat ?? 'standard'}
-          options={[
-            { value: 'standard', label: 'Habitual' },
-            { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
-          ]}
-          onChange={(priceFormat) => updateDocument({ priceFormat })}
-        />
-        <PropertySelect
-          label="Mayúsculas"
-          value={textFormat.uppercase ? 'uppercase' : 'original'}
-          options={[
-            { value: 'original', label: 'Tal como está escrito' },
-            { value: 'uppercase', label: 'Todo en mayúsculas' },
-          ]}
-          onChange={(value) => setTextFormat({ uppercase: value === 'uppercase' })}
-        />
-        <PropertySelect
-          label="Envases y unidades"
-          value={textFormat.abbreviate === undefined ? 'symbol' : textFormat.abbreviate ? 'short' : 'full'}
-          options={[
-            { value: 'symbol', label: 'Envase completo y unidad con símbolo' },
-            { value: 'short', label: 'Abreviados' },
-            { value: 'full', label: 'Nombres completos' },
-          ]}
-          onChange={(value) => setTextFormat({ abbreviate: value === 'symbol' ? undefined : value === 'short' })}
-        />
-        <TemplateField
-          label="Formato del título"
-          template={textFormat.titleTemplate ?? DEFAULT_TITLE_TEMPLATE}
-          variables={MODULE_TEXT_VARIABLES}
-          rows={2}
-          onChange={(titleTemplate, typing) => setTextFormat({ titleTemplate }, typing ? 'titleTemplate' : undefined)}
-        />
-        <TemplateField
-          label="Formato de la descripción"
-          template={textFormat.descriptionTemplate ?? defaultDescriptionTemplate(textFormat)}
-          variables={MODULE_TEXT_VARIABLES}
-          rows={2}
-          onChange={(descriptionTemplate, typing) => setTextFormat({ descriptionTemplate }, typing ? 'descriptionTemplate' : undefined)}
-        />
-      </Section>
-      <Separator />
-      <Section title="Diseño del folleto">
-        <PropertySelect<FlyerPageStyle | 'imprecionante'>
-          label="Estilo de página"
-          value={pageStyle}
-          options={[
-            { value: 'basic', label: PAGE_STYLES.basic.label },
-            { value: 'imprecionante', label: 'Imprecionante · Próximamente', disabled: true },
-          ]}
-          onChange={(value) => {
-            if (value !== 'imprecionante' && value !== pageStyle) updateDocument({ pageStyle: value })
-          }}
-        />
-        {PAGE_STYLES[pageStyle].usesPalette && (
-          <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
-            {THEMES.map((theme) => (
-              <button
-                key={theme.value}
-                type="button"
-                role="radio"
-                aria-checked={doc.theme === theme.value}
-                onClick={() => setTheme(theme.value)}
-                className={cn(
-                  'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                  doc.theme === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
-                )}
-              >
-                <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
-                  <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
-                  <span className="flex-1" style={{ background: theme.swatch[1] }} />
-                </span>
-                {theme.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <FlyerFormatDialog />
       </Section>
     </>
   )

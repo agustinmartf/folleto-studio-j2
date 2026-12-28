@@ -13,6 +13,7 @@ function KeyboardShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
+      if (event.defaultPrevented || target?.closest('[role="dialog"][aria-modal="true"]')) return
       const typing = target?.closest('input, textarea, [contenteditable="true"]')
       const mod = event.metaKey || event.ctrlKey
 
