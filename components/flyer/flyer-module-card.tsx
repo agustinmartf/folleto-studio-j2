@@ -5,7 +5,7 @@ import { formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/p
 import type { FlyerModule } from '@/lib/flyer/types'
 import { FlyerPrice } from './flyer-price'
 
-export function FlyerModuleCard({ module, title, description }: { module: FlyerModule; title: string; description: string }) {
+export function FlyerModuleCard({ module, title, description, eagerImage = false }: { module: FlyerModule; title: string; description: string; eagerImage?: boolean }) {
   const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
@@ -29,6 +29,7 @@ export function FlyerModuleCard({ module, title, description }: { module: FlyerM
             alt={title}
             fill
             draggable={false}
+            loading={eagerImage ? 'eager' : undefined}
             sizes={isWide ? '260px' : '240px'}
             className="object-contain p-2"
           />
