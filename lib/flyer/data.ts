@@ -1,4 +1,4 @@
-import { formatFlyerText, productDescription, productTitle } from './product-text'
+import { DEFAULT_TITLE_TEMPLATE, defaultDescriptionTemplate, formatFlyerText, productDescription, renderModuleText } from './product-text'
 import type { FlyerDocument, FlyerModule, FlyerTextFormat, ModuleSize, Product } from './types'
 
 export const PRODUCTS: Product[] = [
@@ -78,6 +78,10 @@ export function moduleFromProduct(
     id: createId('m'),
     ...placement,
     productId: product.id,
+    brand: product.brand,
+    name: product.name,
+    variety: product.variety,
+    packaging: product.packaging,
     image: product.imageUrl,
     vatPct: product.vatPct,
     promoPrice: product.promoPrice,
@@ -109,12 +113,28 @@ export function emptyModule(placement: {
   }
 }
 
-export function getModuleText(module: FlyerModule, format: FlyerTextFormat) {
+export function getModuleContent(module: FlyerModule) {
   const product = PRODUCTS.find((item) => item.id === module.productId)
-  const title = module.title ?? (product ? productTitle(product) : 'Nuevo módulo')
-  const description = module.description ?? (product
-    ? productDescription({ ...product, netContent: module.netContent, unit: module.unit }, format)
-    : 'Arrastrá un producto aquí')
+  return {
+    name: module.name ?? product?.name ?? '',
+    brand: module.brand ?? product?.brand ?? '',
+    variety: module.variety ?? product?.variety ?? '',
+    packaging: module.packaging === undefined ? product?.packaging ?? null : module.packaging,
+    netContent: module.netContent,
+    unit: module.unit,
+  }
+}
+
+export function getModuleText(module: FlyerModule, format: FlyerTextFormat) {
+  const content = getModuleContent(module)
+  const hasContent = Boolean(module.productId || content.name || content.brand || content.variety || content.packaging)
+  const template = format.descriptionTemplate ?? defaultDescriptionTemplate(format)
+  const title = (format.titleTemplate === undefined ? module.title : undefined)
+    ?? (hasContent ? renderModuleText(format.titleTemplate ?? DEFAULT_TITLE_TEMPLATE, content, format) : 'Nuevo módulo')
+  const description = (format.descriptionTemplate === undefined ? module.description : undefined)
+    ?? (!hasContent ? 'Arrastrá un producto aquí'
+      : template === defaultDescriptionTemplate(format) ? productDescription(content, format)
+      : renderModuleText(template, content, format))
 
   return {
     title: formatFlyerText(title, format),
@@ -134,7 +154,7 @@ export const INITIAL_DOCUMENT: FlyerDocument = {
   validity: 'Válido del 10 al 16 de diciembre',
   theme: 'clasico',
   pageStyle: 'basic',
-  textFormat: { uppercase: false, abbreviate: true, separator: 'comma' },
+  textFormat: { uppercase: false, separator: 'comma' },
   pages: [{ id: 'page-1' }, { id: 'page-2' }],
   modules: [
     seed('m-1', 'p-aceite', 'page-1', 0, 0, '2x1'),

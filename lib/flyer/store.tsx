@@ -3,9 +3,9 @@
 import { createContext, useCallback, useContext, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { createId, emptyModule, INITIAL_DOCUMENT, moduleFromProduct, PRODUCTS } from './data'
 import { canPlace, findFreeSlot } from './grid'
-import type { DragPayload, FlyerDocument, FlyerModule, FlyerTheme, ModuleSize } from './types'
+import type { DragPayload, FlyerDocument, FlyerModule, ModuleSize } from './types'
 
-type DocumentPatch = Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validityRange' | 'textFormat' | 'pageStyle' | 'priceFormat' | 'legalTemplate'>>
+type DocumentPatch = Partial<Pick<FlyerDocument, 'name' | 'storeName' | 'validityRange' | 'textFormat' | 'theme' | 'pageStyle' | 'priceFormat' | 'legalTemplate'>>
 
 type DocAction =
   | { type: 'addModule'; module: FlyerModule }
@@ -15,7 +15,6 @@ type DocAction =
   | { type: 'duplicatePage'; id: string; newId: string }
   | { type: 'deletePage'; id: string }
   | { type: 'updateDocument'; patch: DocumentPatch; coalesceKey?: string }
-  | { type: 'setTheme'; theme: FlyerTheme }
 
 type HistoryAction = DocAction | { type: 'undo' } | { type: 'redo' }
 
@@ -63,8 +62,6 @@ function applyDoc(doc: FlyerDocument, action: DocAction): FlyerDocument {
       }
     case 'updateDocument':
       return { ...doc, ...action.patch }
-    case 'setTheme':
-      return { ...doc, theme: action.theme }
   }
 }
 
@@ -127,7 +124,6 @@ interface EditorContextValue {
   duplicatePage: (id: string) => void
   deletePage: (id: string) => void
   updateDocument: (patch: DocumentPatch, field?: string) => void
-  setTheme: (theme: FlyerTheme) => void
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null)
@@ -269,7 +265,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       },
       updateDocument: (patch, field) =>
         dispatch({ type: 'updateDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
-      setTheme: (theme) => dispatch({ type: 'setTheme', theme }),
     }
   }, [doc, history.past.length, history.future.length, selectedModule, selectModule, resolvedActivePage, zoom, drag, placeOrFail])
 
