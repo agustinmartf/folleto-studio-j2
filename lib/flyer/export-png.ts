@@ -1,32 +1,10 @@
 'use client'
 
+import { zipSync } from 'fflate'
 import { toBlob } from 'html-to-image'
 
 /** A4 at 794 × 1123 CSS px exported at 3× (~288 DPI) for a crisp, high-resolution PNG. */
 export const PNG_EXPORT_PIXEL_RATIO = 3
-
-function waitForImages(root: HTMLElement) {
-  const images = Array.from(root.querySelectorAll('img'))
-  return Promise.all(
-    images.map(
-      (image) =>
-        new Promise<void>((resolve) => {
-          if (image.complete && image.naturalWidth > 0) {
-            resolve()
-            return
-          }
-          const done = () => {
-            image.removeEventListener('load', done)
-            image.removeEventListener('error', done)
-            resolve()
-          }
-          image.addEventListener('load', done)
-          image.addEventListener('error', done)
-          if (image.complete) done()
-        }),
-    ),
-  )
-}
 
 function waitForPaint() {
   return new Promise<void>((resolve) => {
@@ -46,7 +24,7 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export function pngFilename(documentName: string, pageNumber: number) {
+function documentSlug(documentName: string) {
   const slug = documentName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -54,13 +32,13 @@ export function pngFilename(documentName: string, pageNumber: number) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
-  return `${slug || 'folleto'}-pagina-${pageNumber}.png`
+  return slug || 'folleto'
 }
 
-export async function exportPageToPng(element: HTMLElement, filename: string, isCancelled: () => boolean = () => false) {
+export async function renderPageToPng(element: HTMLElement, isCancelled: () => boolean) {
   await document.fonts.ready
   if (isCancelled()) return
-  await waitForImages(element)
+  await Promise.all(Array.from(element.querySelectorAll('img'), (image) => image.decode()))
   if (isCancelled()) return
   await waitForPaint()
   if (isCancelled()) return
@@ -75,5 +53,22 @@ export async function exportPageToPng(element: HTMLElement, filename: string, is
   if (isCancelled()) return
 
   if (!blob) throw new Error('No se pudo generar la imagen PNG')
-  triggerDownload(blob, filename)
+  return blob
+}
+
+export async function downloadPngPages(images: Blob[], documentName: string, isCancelled: () => boolean) {
+  const slug = documentSlug(documentName)
+  if (images.length === 1) {
+    if (!isCancelled()) triggerDownload(images[0], `${slug}-pagina-1.png`)
+    return
+  }
+
+  const entries: Record<string, Uint8Array> = {}
+  for (const [index, image] of images.entries()) {
+    if (isCancelled()) return
+    entries[`${slug}-pagina-${index + 1}.png`] = new Uint8Array(await image.arrayBuffer())
+  }
+  if (isCancelled()) return
+  const zip = zipSync(entries, { level: 0 })
+  triggerDownload(new Blob([Uint8Array.from(zip)], { type: 'application/zip' }), `${slug}-paginas.zip`)
 }

@@ -27,8 +27,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { FlyerPage } from '@/components/flyer/flyer-page'
-import { exportPageToPng, pngFilename } from '@/lib/flyer/export-png'
+import { downloadPngPages, renderPageToPng } from '@/lib/flyer/export-png'
 import { useEditor } from '@/lib/flyer/store'
+import type { FlyerDocument } from '@/lib/flyer/types'
 
 const ZOOM_STEPS = [0.5, 0.65, 0.75, 0.9, 1, 1.25]
 
@@ -67,11 +68,10 @@ function SaveStatus() {
 
 export function TopBar() {
   const { doc, updateDocument, undo, redo, canUndo, canRedo, zoom, setZoom } = useEditor()
-  const [exportingPng, setExportingPng] = useState(false)
+  const [exportDocument, setExportDocument] = useState<FlyerDocument | null>(null)
+  const exportingPng = exportDocument !== null
   const [pngError, setPngError] = useState(false)
   const exportContainerRef = useRef<HTMLDivElement>(null)
-  const docNameRef = useRef(doc.name)
-  docNameRef.current = doc.name
 
   const stepZoom = (direction: 1 | -1) => {
     const index = ZOOM_STEPS.findIndex((z) => z >= zoom - 0.001)
@@ -81,11 +81,11 @@ export function TopBar() {
 
   const handleExportPng = () => {
     setPngError(false)
-    setExportingPng(true)
+    setExportDocument(structuredClone(doc))
   }
 
   useEffect(() => {
-    if (!exportingPng) return
+    if (!exportDocument) return
     let cancelled = false
 
     const run = async () => {
@@ -93,17 +93,21 @@ export function TopBar() {
         const container = exportContainerRef.current
         if (!container) throw new Error('No se encontró la página para exportar')
         const pages = Array.from(container.querySelectorAll<HTMLElement>('.flyer-page'))
-        for (let index = 0; index < pages.length; index++) {
-          if (cancelled) return
-          await exportPageToPng(pages[index], pngFilename(docNameRef.current, index + 1), () => cancelled)
-          // Small pause between downloads so the browser doesn't skip pages.
-          await new Promise((resolve) => setTimeout(resolve, 300))
+        if (pages.length !== exportDocument.pages.length || !pages.length) {
+          throw new Error('No se encontraron las páginas para exportar')
         }
+        const images: Blob[] = []
+        for (const page of pages) {
+          const image = await renderPageToPng(page, () => cancelled)
+          if (!image || cancelled) return
+          images.push(image)
+        }
+        await downloadPngPages(images, exportDocument.name, () => cancelled)
       } catch (error) {
         console.error('No se pudo exportar el PNG', error)
         if (!cancelled) setPngError(true)
       } finally {
-        if (!cancelled) setExportingPng(false)
+        if (!cancelled) setExportDocument(null)
       }
     }
 
@@ -111,7 +115,7 @@ export function TopBar() {
     return () => {
       cancelled = true
     }
-  }, [exportingPng])
+  }, [exportDocument])
 
   return (
     <>
@@ -203,29 +207,33 @@ export function TopBar() {
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {pngError
-                  ? 'No se pudo exportar el PNG. Intentá de nuevo.'
-                  : 'El PDF usa el diálogo de impresión del navegador. El PNG descarga una imagen por página en alta resolución.'}
+                El PDF usa el diálogo de impresión. Si hay varias páginas, los PNG se descargan juntos en un ZIP.
               </p>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </header>
 
-      {exportingPng && (
+      {pngError && (
+        <div role="alert" className="border-b bg-card px-4 py-2 text-sm text-destructive print:hidden">
+          No se pudieron exportar las páginas. Intentá de nuevo desde Exportar.
+        </div>
+      )}
+
+      {exportDocument && (
         <div
           ref={exportContainerRef}
           aria-hidden="true"
-          data-flyer-theme={doc.theme}
-          className="pointer-events-none fixed left-[-100000px] top-0"
+          data-flyer-theme={exportDocument.theme}
+          className="pointer-events-none fixed left-[-100000px] top-0 print:hidden"
         >
-          {doc.pages.map((page, index) => (
+          {exportDocument.pages.map((page, index) => (
             <FlyerPage
               key={page.id}
               pageId={page.id}
               pageNumber={index + 1}
-              totalPages={doc.pages.length}
-              exportMode
+              totalPages={exportDocument.pages.length}
+              exportDocument={exportDocument}
             />
           ))}
         </div>

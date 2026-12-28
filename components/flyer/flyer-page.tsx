@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { getModuleText } from '@/lib/flyer/data'
 import { canPlace, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
 import { useEditor } from '@/lib/flyer/store'
-import type { FlyerModule, ModuleSize } from '@/lib/flyer/types'
+import type { FlyerDocument, FlyerModule, ModuleSize } from '@/lib/flyer/types'
 import { FlyerModuleCard } from './flyer-module-card'
 
 export const A4_WIDTH = 794
@@ -25,15 +25,17 @@ export function FlyerPage({
   pageId,
   pageNumber,
   totalPages,
-  exportMode = false,
+  exportDocument,
 }: {
   pageId: string
   pageNumber: number
   totalPages: number
-  exportMode?: boolean
+  exportDocument?: FlyerDocument
 }) {
   const editor = useEditor()
-  const { doc, drag, zoom, selectedModuleId, activePageId } = editor
+  const { drag, zoom, selectedModuleId, activePageId } = editor
+  const exportMode = exportDocument !== undefined
+  const doc = exportDocument ?? editor.doc
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null)
   const modules = doc.modules.filter((m) => m.pageId === pageId)
 
@@ -139,7 +141,7 @@ export function FlyerPage({
           if (exportMode) {
             return (
               <div key={module.id} style={gridArea(module.col, module.row, module.size)} className="relative z-10 rounded-flyer">
-                <FlyerModuleCard module={module} title={title} description={description} />
+                <FlyerModuleCard module={module} title={title} description={description} eagerImage />
               </div>
             )
           }
