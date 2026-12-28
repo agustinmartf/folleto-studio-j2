@@ -46,10 +46,7 @@ export function NumberField({
           inputMode={integer ? 'numeric' : 'decimal'}
           value={draft ?? display.format(value).replace('.', ',')}
           aria-invalid={invalid || undefined}
-          onFocus={(e) => {
-            setDraft(e.target.value)
-            e.target.select()
-          }}
+          onFocus={(e) => e.target.select()}
           onBlur={() => setDraft(null)}
           onChange={(e) => {
             setDraft(e.target.value)
