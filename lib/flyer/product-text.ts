@@ -3,6 +3,7 @@ import type { FlyerTextFormat, MeasureUnit, Packaging, Product } from './types'
 
 export const PACKAGING: Record<Packaging, { full: string; short: string }> = {
   botella: { full: 'botella', short: 'bot.' },
+  barra: { full: 'barra', short: 'bar.' },
   bolsa: { full: 'bolsa', short: 'bol.' },
   doypack: { full: 'doy pack', short: 'doy.' },
   paquete: { full: 'paquete', short: 'paq.' },

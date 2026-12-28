@@ -12,6 +12,7 @@ export function NumberField({
   label,
   value,
   onChange,
+  onClear,
   prefix,
   suffix,
   min = 0,
@@ -19,8 +20,9 @@ export function NumberField({
   className,
 }: {
   label: string
-  value: number
+  value: number | undefined
   onChange: (value: number) => void
+  onClear?: () => void
   prefix?: string
   suffix?: string
   min?: number
@@ -29,8 +31,9 @@ export function NumberField({
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
-  const parsed = draft === null ? value : parseDecimal(draft)
-  const invalid = draft !== null && (!Number.isFinite(parsed) || parsed < min || (integer && !Number.isInteger(parsed)))
+  const parsed = parseDecimal(draft ?? '')
+  const invalid = draft !== null && !(onClear && draft.trim() === '')
+    && (!Number.isFinite(parsed) || parsed < min || (integer && !Number.isInteger(parsed)))
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -44,12 +47,16 @@ export function NumberField({
         <Input
           id={id}
           inputMode={integer ? 'numeric' : 'decimal'}
-          value={draft ?? display.format(value).replace('.', ',')}
+          value={draft ?? (value === undefined ? '' : display.format(value))}
           aria-invalid={invalid || undefined}
           onFocus={(e) => e.target.select()}
           onBlur={() => setDraft(null)}
           onChange={(e) => {
             setDraft(e.target.value)
+            if (onClear && e.target.value.trim() === '') {
+              onClear()
+              return
+            }
             const next = parseDecimal(e.target.value)
             if (Number.isFinite(next) && next >= min && (!integer || Number.isInteger(next))) onChange(next)
           }}

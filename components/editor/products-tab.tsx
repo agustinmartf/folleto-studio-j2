@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { GripVertical, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { PRODUCTS } from '@/lib/flyer/data'
+import { PRODUCTS } from '@/lib/flyer/catalog'
 import { formatARS } from '@/lib/flyer/pricing'
 import { productDescription, productTitle } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
@@ -21,10 +21,13 @@ export function ProductsTab() {
   }, [doc.modules])
 
   const normalized = query.trim().toLowerCase()
-  const products = PRODUCTS.filter((product) => {
-    const description = productDescription(product, { ...doc.textFormat, abbreviate: false })
-    return `${productTitle(product)} ${product.category} ${description}`.toLowerCase().includes(normalized)
-  })
+  const products = PRODUCTS.map((product) => ({
+    product,
+    title: productTitle(product),
+    description: productDescription(product, { ...doc.textFormat, abbreviate: false }),
+  })).filter(({ product, title, description }) =>
+    `${title} ${product.category} ${description} ${product.ean13 ?? ''}`.toLowerCase().includes(normalized),
+  )
 
   return (
     <div className="flex flex-col gap-3 p-panel">
@@ -33,7 +36,7 @@ export function ProductsTab() {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar producto o categoría"
+          placeholder="Buscar producto, categoría o EAN"
           aria-label="Buscar productos"
           className="pl-8"
         />
@@ -41,9 +44,8 @@ export function ProductsTab() {
       <p className="text-xs text-muted-foreground">Arrastrá un producto a una celda vacía o sobre un módulo para reemplazarlo.</p>
 
       <ul className="flex flex-col gap-1">
-        {products.map((product) => {
+        {products.map(({ product, title, description }) => {
           const count = usage.get(product.id) ?? 0
-          const title = productTitle(product)
           return (
             <li
               key={product.id}
@@ -62,8 +64,10 @@ export function ProductsTab() {
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{title}</span>
+                <span className="truncate text-xs text-muted-foreground" title={description}>{description}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {`${product.category} · ${formatARS(product.promoPrice)}`}
+                  {product.category}
+                  {product.promoPrice !== undefined && ` · ${formatARS(product.promoPrice)}`}
                 </span>
                 {count > 0 && <span className="text-[11px] font-medium text-primary">{`En folleto (${count})`}</span>}
               </div>

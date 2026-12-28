@@ -1,7 +1,8 @@
 'use client'
 
 import { createContext, useCallback, useContext, useMemo, useReducer, useState, type ReactNode } from 'react'
-import { createId, emptyModule, INITIAL_DOCUMENT, moduleFromProduct, PRODUCTS } from './data'
+import { PRODUCTS } from './catalog'
+import { createId, emptyModule, INITIAL_DOCUMENT, moduleFromProduct } from './data'
 import { canPlace, findFreeSlot } from './grid'
 import type { DragPayload, FlyerDocument, FlyerModule, ModuleSize } from './types'
 
