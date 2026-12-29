@@ -2,7 +2,7 @@ import type { PriceLegend } from './price-legends'
 
 export type ModuleSize = '1x1' | '1x2' | '2x1'
 export type MeasureUnit = 'gr' | 'kg' | 'ml' | 'lt' | 'un'
-export type Packaging = 'botella' | 'bolsa' | 'doypack' | 'paquete' | 'brik' | 'pote' | 'lata' | 'caja' | 'pouch' | 'sachet'
+export type Packaging = 'botella' | 'barra' | 'bolsa' | 'doypack' | 'paquete' | 'brik' | 'pote' | 'lata' | 'caja' | 'pouch' | 'sachet'
 export type FlyerTheme = 'clasico' | 'fresco' | 'noche'
 
 export type FlyerPageStyle = 'basic' | 'imprecionante'
@@ -27,10 +27,10 @@ export interface Product {
   imageUrl: string
   familyId?: string
   vatPct?: number
-  regularPrice: number
-  promoPrice: number
-  legend: PriceLegend
-  stock: number
+  regularPrice?: number
+  promoPrice?: number
+  legend?: PriceLegend
+  stock?: number
   netContent: number
   unit: MeasureUnit
 }
@@ -50,10 +50,10 @@ export interface FlyerModule {
   title?: string
   description?: string
   image: string | null
-  promoPrice: number
-  regularPrice: number
+  promoPrice?: number
+  regularPrice?: number
   legend: PriceLegend
-  stock: number
+  stock?: number
   netContent: number
   unit: MeasureUnit
   vatPct?: number

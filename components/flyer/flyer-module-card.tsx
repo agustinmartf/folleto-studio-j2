@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import Image from 'next/image'
 import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -14,6 +15,7 @@ export interface ModuleCardProps {
 }
 
 export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: ModuleCardProps) {
+  const { promoPrice } = module
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
 
@@ -62,12 +64,14 @@ export function FlyerModuleCard({ module, title, description, priceFormat, eager
           <p className="line-clamp-2 text-[10px] leading-snug text-flyer-muted">{description}</p>
         </div>
 
-        <FlyerPrice
-          promoPrice={module.promoPrice}
-          legend={module.legend}
-          priceFormat={priceFormat}
-          size={isWide || isTall ? 'lg' : 'md'}
-        />
+        {promoPrice !== undefined && (
+          <FlyerPrice
+            promoPrice={promoPrice}
+            legend={module.legend}
+            priceFormat={priceFormat}
+            size={isWide || isTall ? 'lg' : 'md'}
+          />
+        )}
 
         <ModuleLegal module={module} priceFormat={priceFormat} className="text-[8px] leading-tight text-flyer-muted" />
       </div>
@@ -76,20 +80,25 @@ export function FlyerModuleCard({ module, title, description, priceFormat, eager
 }
 
 export function ModuleLegal({ module, priceFormat, className }: Pick<ModuleCardProps, 'module' | 'priceFormat'> & { className: string }) {
-  const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
+  const { regularPrice, stock } = module
+  const perUnit = regularPricePerUnit(regularPrice, module.netContent, module.unit)
+  const legal = [
+    regularPrice !== undefined && `PRECIO REG. ${formatARS(regularPrice, priceFormat)}`,
+    regularPrice !== undefined && `SIN IMPUESTOS ${formatARS(priceWithoutTaxes(regularPrice, module.vatPct), priceFormat)}`,
+    Number.isFinite(perUnit.value) && `POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`,
+    stock !== undefined && `STOCK ${stock} UN.`,
+  ].filter((line) => line !== false)
+
+  if (legal.length === 0) return null
+
   return (
     <p className={className}>
-      <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice, priceFormat)}`}</span>
-      {' / '}
-      <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct), priceFormat)}`}</span>
-      {Number.isFinite(perUnit.value) && (
-        <>
-          {' / '}
-          <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`}</span>
-        </>
-      )}
-      {' / '}
-      <span className="inline-block">{`STOCK ${module.stock} UN.`}</span>
+      {legal.map((line, index) => (
+        <Fragment key={line}>
+          {index > 0 && ' / '}
+          <span className="inline-block">{line}</span>
+        </Fragment>
+      ))}
     </p>
   )
 }

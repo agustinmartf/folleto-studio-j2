@@ -25,8 +25,9 @@ export function ImprecionanteFooter({ doc }: { doc: FlyerDocument }) {
 
 export function ImprecionanteModule({ module, title, description, priceFormat, eagerImage }: ModuleCardProps) {
   const { prefix, suffix } = PRICE_LEGENDS[module.legend] ?? PRICE_LEGENDS.unit
-  const { integer, cents } = splitPrice(module.promoPrice, priceFormat)
-  const amount = cents ? `${integer},${cents.replace(/^,/, '')}` : integer
+  const { promoPrice } = module
+  const price = promoPrice === undefined ? null : splitPrice(promoPrice, priceFormat)
+  const amount = price && (price.cents ? `${price.integer},${price.cents.replace(/^,/, '')}` : price.integer)
   const legal = <ModuleLegal module={module} priceFormat={priceFormat} className="imp-legal" />
 
   return (
@@ -49,12 +50,14 @@ export function ImprecionanteModule({ module, title, description, priceFormat, e
       <div className="imp-info">
         <h3>{title}</h3>
         <p>{description}</p>
-        <div className="imp-price">
-          {prefix && <div className="imp-legend">{prefix}</div>}
-          <div className="imp-amount" style={{ '--characters': amount.length } as React.CSSProperties}>
-            <span>$</span>{amount}{suffix && <small>{suffix}</small>}
+        {amount !== null && (
+          <div className="imp-price">
+            {prefix && <div className="imp-legend">{prefix}</div>}
+            <div className="imp-amount" style={{ '--characters': amount.length } as React.CSSProperties}>
+              <span>$</span>{amount}{suffix && <small>{suffix}</small>}
+            </div>
           </div>
-        </div>
+        )}
         {module.size !== '1x1' && legal}
       </div>
       {module.size === '1x1' && legal}

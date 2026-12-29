@@ -264,7 +264,10 @@
   grid-template-rows: 1fr auto;
   column-gap: var(--espacio-imagen);
 }
-.imp-module[data-size='1x1'] h3 { -webkit-line-clamp: 3; }
+.imp-module[data-size='1x1'] h3,
+.imp-module[data-size='1x1'] .imp-info > p:not(.imp-legal) {
+  -webkit-line-clamp: 3;
+}
 .imp-module[data-size='1x1'] .imp-image {
   align-self: start;
   height: min(var(--small-image-height), calc(100% - var(--price-line)));
