@@ -154,7 +154,7 @@ export const INITIAL_DOCUMENT: FlyerDocument = {
   validity: 'Válido del 10 al 16 de diciembre',
   theme: 'clasico',
   pageStyle: 'basic',
-  textFormat: { uppercase: false, separator: 'comma' },
+  textFormat: { separator: 'comma' },
   pages: [{ id: 'page-1' }, { id: 'page-2' }],
   modules: [
     seed('m-1', 'p-aceite', 'page-1', 0, 0, '2x1'),

@@ -5,14 +5,15 @@ import { formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/p
 import type { FlyerModule, FlyerPriceFormat } from '@/lib/flyer/types'
 import { FlyerPrice } from './flyer-price'
 
-export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: {
+export interface ModuleCardProps {
   module: FlyerModule
   title: string
   description: string
   priceFormat?: FlyerPriceFormat
   eagerImage?: boolean
-}) {
-  const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
+}
+
+export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: ModuleCardProps) {
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
 
@@ -68,20 +69,27 @@ export function FlyerModuleCard({ module, title, description, priceFormat, eager
           size={isWide || isTall ? 'lg' : 'md'}
         />
 
-        <p className="text-[8px] leading-tight text-flyer-muted">
-          <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice, priceFormat)}`}</span>
-          {' / '}
-          <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct), priceFormat)}`}</span>
-          {Number.isFinite(perUnit.value) && (
-            <>
-              {' / '}
-              <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`}</span>
-            </>
-          )}
-          {' / '}
-          <span className="inline-block">{`STOCK ${module.stock} UN.`}</span>
-        </p>
+        <ModuleLegal module={module} priceFormat={priceFormat} className="text-[8px] leading-tight text-flyer-muted" />
       </div>
     </div>
+  )
+}
+
+export function ModuleLegal({ module, priceFormat, className }: Pick<ModuleCardProps, 'module' | 'priceFormat'> & { className: string }) {
+  const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
+  return (
+    <p className={className}>
+      <span className="inline-block">{`PRECIO REG. ${formatARS(module.regularPrice, priceFormat)}`}</span>
+      {' / '}
+      <span className="inline-block">{`SIN IMPUESTOS ${formatARS(priceWithoutTaxes(module.regularPrice, module.vatPct), priceFormat)}`}</span>
+      {Number.isFinite(perUnit.value) && (
+        <>
+          {' / '}
+          <span className="inline-block">{`POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`}</span>
+        </>
+      )}
+      {' / '}
+      <span className="inline-block">{`STOCK ${module.stock} UN.`}</span>
+    </p>
   )
 }

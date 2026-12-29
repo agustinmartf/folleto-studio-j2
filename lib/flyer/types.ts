@@ -5,11 +5,11 @@ export type MeasureUnit = 'gr' | 'kg' | 'ml' | 'lt' | 'un'
 export type Packaging = 'botella' | 'bolsa' | 'doypack' | 'paquete' | 'brik' | 'pote' | 'lata' | 'caja' | 'pouch' | 'sachet'
 export type FlyerTheme = 'clasico' | 'fresco' | 'noche'
 
-export type FlyerPageStyle = 'basic'
+export type FlyerPageStyle = 'basic' | 'imprecionante'
 export type FlyerPriceFormat = 'standard' | 'compact'
 
 export interface FlyerTextFormat {
-  uppercase: boolean
+  uppercase?: boolean
   abbreviate?: boolean
   separator: 'comma' | 'dash'
   titleTemplate?: string

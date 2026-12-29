@@ -3,10 +3,10 @@
 import { useState, type DragEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { getModuleText } from '@/lib/flyer/data'
-import { canPlace, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
+import { canPlace, occupiedCells, GRID_COLS, GRID_ROWS, SIZE_DIMENSIONS } from '@/lib/flyer/grid'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerDocument, FlyerModule, ModuleSize } from '@/lib/flyer/types'
-import { PAGE_STYLES, resolvePageStyle } from './page-styles'
+import { PAGE_STYLES, resolvePageStyle, resolveTextFormat } from './page-styles'
 
 export const A4_WIDTH = 794
 export const A4_HEIGHT = 1123
@@ -38,9 +38,12 @@ export function FlyerPage({
   const doc = exportDocument ?? editor.doc
   const pageStyle = resolvePageStyle(doc.pageStyle)
   const { Header, Footer, ModuleCard, usesPalette } = PAGE_STYLES[pageStyle]
+  const textFormat = resolveTextFormat(doc.textFormat, pageStyle)
+  const priceFormat = doc.priceFormat ?? PAGE_STYLES[pageStyle].priceFormat
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null)
   const modules = doc.modules.filter((m) => m.pageId === pageId)
 
+  const occupied = pageStyle === 'imprecionante' && !drag && !exportMode ? occupiedCells(modules, pageId) : null
   const draggedModule = drag?.kind === 'module' ? doc.modules.find((m) => m.id === drag.moduleId) : undefined
   const dragSize: ModuleSize | null =
     drag?.kind === 'template' ? drag.size : drag?.kind === 'product' ? '1x1' : (draggedModule?.size ?? null)
@@ -96,7 +99,7 @@ export function FlyerPage({
       <Header doc={doc} pageNumber={pageNumber} totalPages={totalPages} />
 
       <div
-        className="grid min-h-0 flex-1 gap-flyer-gap p-flyer-pad"
+        className="flyer-grid grid min-h-0 flex-1 gap-flyer-gap p-flyer-pad"
         style={{
           gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${GRID_ROWS}, minmax(0, 1fr))`,
@@ -112,7 +115,8 @@ export function FlyerPage({
               onClick={() => editor.selectModule(null)}
               className={cn(
                 'rounded-flyer border border-dashed border-foreground/10 print:border-transparent',
-                dragSize && 'border-primary/30 bg-primary/5',
+                occupied?.has(`${col}:${row}`) && 'border-transparent',
+              dragSize && 'border-primary/30 bg-primary/5',
               )}
             />
           ))}
@@ -130,11 +134,11 @@ export function FlyerPage({
 
         {modules.map((module) => {
           const selected = module.id === selectedModuleId
-          const { title, description } = getModuleText(module, doc.textFormat)
+          const { title, description } = getModuleText(module, textFormat)
           if (exportMode) {
             return (
               <div key={module.id} style={gridArea(module.col, module.row, module.size)} className="relative z-10 rounded-flyer">
-                <ModuleCard module={module} title={title} description={description} priceFormat={doc.priceFormat} eagerImage />
+                <ModuleCard module={module} title={title} description={description} priceFormat={priceFormat} eagerImage />
               </div>
             )
           }
@@ -182,7 +186,7 @@ export function FlyerPage({
                 drag?.kind === 'module' && drag.moduleId === module.id && 'opacity-40',
               )}
             >
-              <ModuleCard module={module} title={title} description={description} priceFormat={doc.priceFormat} />
+              <ModuleCard module={module} title={title} description={description} priceFormat={priceFormat} />
             </div>
           )
         })}

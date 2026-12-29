@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
-import { PAGE_STYLES, resolvePageStyle } from '@/components/flyer/page-styles'
+import { PAGE_STYLES, resolvePageStyle, resolveTextFormat } from '@/components/flyer/page-styles'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -127,7 +127,7 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
   const set = (patch: Partial<FlyerModule>, field: string) => updateModule(module.id, patch, field)
 
   const content = getModuleContent(module)
-  const { title } = getModuleText(module, doc.textFormat)
+  const { title } = getModuleText(module, resolveTextFormat(doc.textFormat, doc.pageStyle))
   const vatPct = module.vatPct ?? DEFAULT_VAT_PCT
   const withoutTaxes = priceWithoutTaxes(module.regularPrice, vatPct)
   const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
@@ -333,8 +333,8 @@ function FlyerFormatDialog() {
   const { doc, updateDocument } = useEditor()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<FlyerFormatDraft>({})
-  const textFormat = draft.textFormat ?? doc.textFormat
   const pageStyle = resolvePageStyle(draft.pageStyle ?? doc.pageStyle)
+  const textFormat = resolveTextFormat(draft.textFormat ?? doc.textFormat, pageStyle)
   const themeValue = draft.theme ?? doc.theme
 
   const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
@@ -368,7 +368,7 @@ function FlyerFormatDialog() {
           <Section title="Formato de texto y precios">
             <PropertySelect<FlyerPriceFormat>
               label="Importes del folleto"
-              value={draft.priceFormat ?? doc.priceFormat ?? 'standard'}
+              value={draft.priceFormat ?? doc.priceFormat ?? PAGE_STYLES[pageStyle].priceFormat}
               options={[
                 { value: 'standard', label: 'Habitual' },
                 { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
@@ -411,15 +411,15 @@ function FlyerFormatDialog() {
           </Section>
           <Separator />
           <Section title="Diseño del folleto">
-            <PropertySelect<FlyerPageStyle | 'imprecionante'>
+            <PropertySelect<FlyerPageStyle>
               label="Estilo de página"
               value={pageStyle}
               options={[
                 { value: 'basic', label: PAGE_STYLES.basic.label },
-                { value: 'imprecionante', label: 'Imprecionante · Próximamente', disabled: true },
+                { value: 'imprecionante', label: PAGE_STYLES.imprecionante.label },
               ]}
               onChange={(value) => {
-                if (value !== 'imprecionante' && value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
+                if (value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
               }}
             />
             {PAGE_STYLES[pageStyle].usesPalette && (
