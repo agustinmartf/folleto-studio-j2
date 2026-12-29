@@ -6,21 +6,16 @@ import { formatARS, priceWithoutTaxes, regularPricePerUnit } from '@/lib/flyer/p
 import type { FlyerModule, FlyerPriceFormat } from '@/lib/flyer/types'
 import { FlyerPrice } from './flyer-price'
 
-export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: {
+export interface ModuleCardProps {
   module: FlyerModule
   title: string
   description: string
   priceFormat?: FlyerPriceFormat
   eagerImage?: boolean
-}) {
-  const { regularPrice, promoPrice, stock } = module
-  const perUnit = regularPricePerUnit(regularPrice, module.netContent, module.unit)
-  const legal = [
-    regularPrice !== undefined && `PRECIO REG. ${formatARS(regularPrice, priceFormat)}`,
-    regularPrice !== undefined && `SIN IMPUESTOS ${formatARS(priceWithoutTaxes(regularPrice, module.vatPct), priceFormat)}`,
-    Number.isFinite(perUnit.value) && `POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`,
-    stock !== undefined && `STOCK ${stock} UN.`,
-  ].filter((line) => line !== false)
+}
+
+export function FlyerModuleCard({ module, title, description, priceFormat, eagerImage = false }: ModuleCardProps) {
+  const { promoPrice } = module
   const isWide = module.size === '2x1'
   const isTall = module.size === '1x2'
 
@@ -78,17 +73,32 @@ export function FlyerModuleCard({ module, title, description, priceFormat, eager
           />
         )}
 
-        {legal.length > 0 && (
-          <p className="text-[8px] leading-tight text-flyer-muted">
-            {legal.map((line, index) => (
-              <Fragment key={line}>
-                {index > 0 && ' / '}
-                <span className="inline-block">{line}</span>
-              </Fragment>
-            ))}
-          </p>
-        )}
+        <ModuleLegal module={module} priceFormat={priceFormat} className="text-[8px] leading-tight text-flyer-muted" />
       </div>
     </div>
+  )
+}
+
+export function ModuleLegal({ module, priceFormat, className }: Pick<ModuleCardProps, 'module' | 'priceFormat'> & { className: string }) {
+  const { regularPrice, stock } = module
+  const perUnit = regularPricePerUnit(regularPrice, module.netContent, module.unit)
+  const legal = [
+    regularPrice !== undefined && `PRECIO REG. ${formatARS(regularPrice, priceFormat)}`,
+    regularPrice !== undefined && `SIN IMPUESTOS ${formatARS(priceWithoutTaxes(regularPrice, module.vatPct), priceFormat)}`,
+    Number.isFinite(perUnit.value) && `POR ${perUnit.unit.toUpperCase()}. ${formatARS(perUnit.value, priceFormat)}`,
+    stock !== undefined && `STOCK ${stock} UN.`,
+  ].filter((line) => line !== false)
+
+  if (legal.length === 0) return null
+
+  return (
+    <p className={className}>
+      {legal.map((line, index) => (
+        <Fragment key={line}>
+          {index > 0 && ' / '}
+          <span className="inline-block">{line}</span>
+        </Fragment>
+      ))}
+    </p>
   )
 }

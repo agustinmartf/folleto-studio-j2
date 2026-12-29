@@ -1,6 +1,7 @@
 import { getLegalTemplate, renderLegalText } from '@/lib/flyer/page-styles'
 import { getValidityLabel } from '@/lib/flyer/validity'
-import type { FlyerDocument, FlyerPageStyle } from '@/lib/flyer/types'
+import type { FlyerDocument, FlyerPageStyle, FlyerTextFormat } from '@/lib/flyer/types'
+import { ImprecionanteHeader, ImprecionanteFooter, ImprecionanteModule } from './imprecionante'
 import { FlyerModuleCard } from './flyer-module-card'
 
 function BasicHeader({ doc, pageNumber, totalPages }: {
@@ -39,10 +40,25 @@ export const PAGE_STYLES = {
   basic: {
     label: 'Básico',
     usesPalette: true,
+    priceFormat: 'standard',
+    uppercase: false,
     Header: BasicHeader,
     Footer: BasicFooter,
     ModuleCard: FlyerModuleCard,
   },
+  imprecionante: {
+    label: 'Imprecionante',
+    usesPalette: false,
+    priceFormat: 'compact',
+    uppercase: true,
+    Header: ImprecionanteHeader,
+    Footer: ImprecionanteFooter,
+    ModuleCard: ImprecionanteModule,
+  },
+} as const
+
+export function resolveTextFormat(format: FlyerTextFormat, style: FlyerPageStyle = 'basic') {
+  return { ...format, uppercase: format.uppercase ?? PAGE_STYLES[resolvePageStyle(style)].uppercase }
 }
 
 export function resolvePageStyle(style: FlyerPageStyle | undefined): FlyerPageStyle {
