@@ -131,9 +131,12 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
   const vatPct = module.vatPct ?? DEFAULT_VAT_PCT
   const withoutTaxes = priceWithoutTaxes(module.regularPrice, vatPct)
   const perUnit = regularPricePerUnit(module.regularPrice, module.netContent, module.unit)
-  const discount = discountPercent(module.promoPrice, module.regularPrice)
+  const { promoPrice, regularPrice, stock } = module
+  const savings = promoPrice !== undefined && regularPrice !== undefined && regularPrice > promoPrice
+    ? `${discountPercent(promoPrice, regularPrice)}% · ${formatARS(regularPrice - promoPrice)}`
+    : '—'
   const pageIndex = doc.pages.findIndex((p) => p.id === module.pageId)
-  const promoAboveRegular = module.promoPrice > module.regularPrice
+  const promoAboveRegular = promoPrice !== undefined && regularPrice !== undefined && promoPrice > regularPrice
 
   return (
     <>
@@ -239,8 +242,20 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           onChange={(legend) => updateModule(module.id, { legend })}
         />
         <div className="grid grid-cols-2 gap-3">
-          <NumberField label="Precio oferta" prefix="$" value={module.promoPrice} onChange={(v) => set({ promoPrice: v }, 'promo')} />
-          <NumberField label="Precio regular" prefix="$" value={module.regularPrice} onChange={(v) => set({ regularPrice: v }, 'regular')} />
+          <NumberField
+            label="Precio oferta"
+            prefix="$"
+            value={promoPrice}
+            onChange={(v) => set({ promoPrice: v }, 'promo')}
+            onClear={() => set({ promoPrice: undefined }, 'promo')}
+          />
+          <NumberField
+            label="Precio regular"
+            prefix="$"
+            value={regularPrice}
+            onChange={(v) => set({ regularPrice: v }, 'regular')}
+            onClear={() => set({ regularPrice: undefined }, 'regular')}
+          />
         </div>
         {promoAboveRegular && <p className="text-xs text-destructive">El precio oferta es mayor que el regular.</p>}
       </Section>
@@ -253,13 +268,18 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <PropertyField label={`Precio por ${perUnit.unit}`} value={formatARS(perUnit.value)} readOnly className="bg-muted text-muted-foreground tabular-nums" />
-          <NumberField label="Unidades disponibles" suffix="u." integer value={module.stock} onChange={(v) => set({ stock: v }, 'stock')} />
+          <NumberField
+            label="Unidades disponibles"
+            suffix="u."
+            integer
+            value={stock}
+            onChange={(v) => set({ stock: v }, 'stock')}
+            onClear={() => set({ stock: undefined }, 'stock')}
+          />
         </div>
         <dl className="flex items-baseline justify-between gap-3" aria-live="polite">
           <dt className="text-xs text-muted-foreground">Ahorro</dt>
-          <dd className="text-sm tabular-nums">
-            {module.regularPrice > module.promoPrice ? `${discount}% · ${formatARS(module.regularPrice - module.promoPrice)}` : '—'}
-          </dd>
+          <dd className="text-sm tabular-nums">{savings}</dd>
         </dl>
       </Section>
     </>

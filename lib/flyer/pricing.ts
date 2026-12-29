@@ -46,15 +46,15 @@ export function splitPrice(value: number, format: FlyerPriceFormat = 'standard')
   }
 }
 
-export function priceWithoutTaxes(regularPrice: number, vatPct = DEFAULT_VAT_PCT) {
-  return regularPrice / (1 + vatPct / 100)
+export function priceWithoutTaxes(regularPrice: number | undefined, vatPct = DEFAULT_VAT_PCT) {
+  return regularPrice === undefined ? NaN : regularPrice / (1 + vatPct / 100)
 }
 
-export function regularPricePerUnit(regularPrice: number, netContent: number, unit: MeasureUnit) {
+export function regularPricePerUnit(regularPrice: number | undefined, netContent: number, unit: MeasureUnit) {
   const contentsInBaseUnit = unit === 'gr' || unit === 'ml' ? netContent / 1000 : netContent
   const baseUnit = unit === 'gr' ? 'kg' : unit === 'ml' ? 'lt' : unit
   return {
-    value: contentsInBaseUnit > 0 ? regularPrice / contentsInBaseUnit : NaN,
+    value: regularPrice !== undefined && contentsInBaseUnit > 0 ? regularPrice / contentsInBaseUnit : NaN,
     unit: baseUnit,
   }
 }
