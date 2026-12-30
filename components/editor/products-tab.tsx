@@ -1,18 +1,45 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import Image from 'next/image'
-import { GripVertical, Plus, Search } from 'lucide-react'
+import { Check, GripVertical, Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PRODUCTS } from '@/lib/flyer/catalog'
 import { formatARS } from '@/lib/flyer/pricing'
 import { productDescription, productTitle } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
 
+const ALL = 'all'
+
 export function ProductsTab() {
-  const { doc, addProduct, setDrag } = useEditor()
+  const { doc, setDrag } = useEditor()
   const [query, setQuery] = useState('')
+  const [category, setCategory] = useState(ALL)
+  const [brand, setBrand] = useState(ALL)
+  const categoryId = useId()
+  const brandId = useId()
+
+  const categories = useMemo(
+    () => Array.from(new Set(PRODUCTS.map((product) => product.category))).sort((a, b) => a.localeCompare(b, 'es')),
+    [],
+  )
+  const brands = useMemo(
+    () => Array.from(new Set(PRODUCTS.map((product) => product.brand))).sort((a, b) => a.localeCompare(b, 'es')),
+    [],
+  )
+  const categoryOptions = useMemo(
+    () => [{ value: ALL, label: 'Todas' }, ...categories.map((value) => ({ value, label: value }))],
+    [categories],
+  )
+  const brandOptions = useMemo(
+    () => [{ value: ALL, label: 'Todas' }, ...brands.map((value) => ({ value, label: value }))],
+    [brands],
+  )
+  const activeFilters = (category !== ALL ? 1 : 0) + (brand !== ALL ? 1 : 0)
 
   const usage = useMemo(() => {
     const counts = new Map<string, number>()
@@ -24,22 +51,100 @@ export function ProductsTab() {
   const products = PRODUCTS.map((product) => ({
     product,
     title: productTitle(product),
-    description: productDescription(product, { ...doc.textFormat, abbreviate: false }),
-  })).filter(({ product, title, description }) =>
-    `${title} ${product.category} ${description} ${product.ean13 ?? ''}`.toLowerCase().includes(normalized),
-  )
+    description: productDescription(product, { ...doc.textFormat, abbreviate: true }),
+  })).filter(({ product, title, description }) => {
+    const matchesQuery = `${title} ${product.category} ${product.brand} ${description} ${product.ean13 ?? ''}`
+      .toLowerCase()
+      .includes(normalized)
+    const matchesCategory = category === ALL || product.category === category
+    const matchesBrand = brand === ALL || product.brand === brand
+    return matchesQuery && matchesCategory && matchesBrand
+  })
+
+  function clearFilters() {
+    setCategory(ALL)
+    setBrand(ALL)
+  }
 
   return (
     <div className="flex flex-col gap-3 p-panel">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar producto, categoría o EAN"
-          aria-label="Buscar productos"
-          className="pl-8"
-        />
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar producto, categoría o EAN"
+            aria-label="Buscar productos"
+            className="pl-8"
+          />
+        </div>
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="relative shrink-0"
+                aria-label={activeFilters > 0
+                  ? `Filtrar productos (${activeFilters} ${activeFilters === 1 ? 'filtro activo' : 'filtros activos'})`
+                  : 'Filtrar productos'}
+              />
+            }
+          >
+            <SlidersHorizontal />
+            {activeFilters > 0 && (
+              <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                {activeFilters}
+              </span>
+            )}
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 p-3">
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-medium">Filtrar productos</p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={categoryId} className="text-xs text-muted-foreground">Categoría</Label>
+                <Select
+                  items={categoryOptions}
+                  value={category}
+                  onValueChange={(next) => {
+                    if (next !== null) setCategory(next)
+                  }}
+                >
+                  <SelectTrigger id={categoryId} className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {categoryOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={brandId} className="text-xs text-muted-foreground">Marca</Label>
+                <Select
+                  items={brandOptions}
+                  value={brand}
+                  onValueChange={(next) => {
+                    if (next !== null) setBrand(next)
+                  }}
+                >
+                  <SelectTrigger id={brandId} className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {brandOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {activeFilters > 0 && (
+                <Button type="button" variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
+                  Limpiar filtros
+                </Button>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
       <p className="text-xs text-muted-foreground">Arrastrá un producto a una celda vacía o sobre un módulo para reemplazarlo.</p>
 
@@ -63,22 +168,25 @@ export function ProductsTab() {
                 <Image src={product.imageUrl} alt="" fill sizes="44px" draggable={false} className="object-contain p-0.5" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{title}</span>
-                <span className="truncate text-xs text-muted-foreground" title={description}>{description}</span>
                 <span className="truncate text-xs text-muted-foreground">
                   {product.category}
                   {product.promoPrice !== undefined && ` · ${formatARS(product.promoPrice)}`}
                 </span>
-                {count > 0 && <span className="text-[11px] font-medium text-primary">{`En folleto (${count})`}</span>}
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+                  {count > 0 && (
+                    <span
+                      className="inline-flex shrink-0"
+                      role="img"
+                      aria-label={`En folleto (${count})`}
+                      title={`En folleto (${count})`}
+                    >
+                      <Check className="size-3.5 text-primary" aria-hidden="true" />
+                    </span>
+                  )}
+                </span>
+                <span className="truncate text-xs text-muted-foreground" title={description}>{description}</span>
               </div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => addProduct(product.id)}
-                aria-label={`Agregar ${title} a la página activa`}
-              >
-                <Plus />
-              </Button>
             </li>
           )
         })}
