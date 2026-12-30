@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -350,30 +350,42 @@ function TemplateField({ label, template, variables, rows, onChange }: {
 type FlyerFormatDraft = Partial<Pick<FlyerDocument, 'textFormat' | 'priceFormat' | 'pageStyle' | 'theme'>>
 
 function FlyerFormatSheet() {
-  const { doc, updateDocument } = useEditor()
+  const { doc, updateDocument, revertDocument } = useEditor()
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<FlyerFormatDraft>({})
-  const pageStyle = resolvePageStyle(draft.pageStyle ?? doc.pageStyle)
-  const textFormat = resolveTextFormat(draft.textFormat ?? doc.textFormat, pageStyle)
-  const themeValue = draft.theme ?? doc.theme
+  const baseline = useRef<FlyerFormatDraft | null>(null)
+  const sessionKey = useRef('')
+  const pageStyle = resolvePageStyle(doc.pageStyle)
+  const textFormat = resolveTextFormat(doc.textFormat, pageStyle)
+  const themeValue = doc.theme
 
-  const setTextFormat = (patch: Partial<FlyerTextFormat>) =>
-    setDraft((current) => ({ ...current, textFormat: { ...doc.textFormat, ...current.textFormat, ...patch } }))
+  function setFormat(patch: FlyerFormatDraft) {
+    updateDocument(patch, sessionKey.current)
+  }
 
-  function save() {
-    if (Object.keys(draft).length > 0) updateDocument(draft)
+  function setTextFormat(patch: Partial<FlyerTextFormat>) {
+    setFormat({ textFormat: { ...doc.textFormat, ...patch } })
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      baseline.current = {
+        textFormat: doc.textFormat,
+        priceFormat: doc.priceFormat,
+        pageStyle: doc.pageStyle,
+        theme: doc.theme,
+      }
+      sessionKey.current = `format-sheet-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }
+    setOpen(next)
+  }
+
+  function cancel() {
+    if (baseline.current) revertDocument(baseline.current, sessionKey.current)
     setOpen(false)
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setDraft({})
-        setOpen(next)
-      }}
-      modal={false}
-    >
+    <Sheet open={open} onOpenChange={handleOpenChange} modal={false}>
       <SheetTrigger render={<Button type="button" variant="outline" className="self-start" />}>
         Formato del folleto...
       </SheetTrigger>
@@ -395,7 +407,7 @@ function FlyerFormatSheet() {
                 { value: 'imprecionante', label: PAGE_STYLES.imprecionante.label },
               ]}
               onChange={(value) => {
-                if (value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
+                if (value !== pageStyle) setFormat({ pageStyle: value })
               }}
             />
             {PAGE_STYLES[pageStyle].usesPalette && (
@@ -406,7 +418,7 @@ function FlyerFormatSheet() {
                     type="button"
                     role="radio"
                     aria-checked={themeValue === theme.value}
-                    onClick={() => setDraft((current) => ({ ...current, theme: theme.value }))}
+                    onClick={() => setFormat({ theme: theme.value })}
                     className={cn(
                       'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                       themeValue === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
@@ -426,12 +438,12 @@ function FlyerFormatSheet() {
           <Section title="Estilo de texto y precios">
             <PropertySelect<FlyerPriceFormat>
               label="Importes del folleto"
-              value={draft.priceFormat ?? doc.priceFormat ?? PAGE_STYLES[pageStyle].priceFormat}
+              value={doc.priceFormat ?? PAGE_STYLES[pageStyle].priceFormat}
               options={[
                 { value: 'standard', label: 'Habitual' },
                 { value: 'compact', label: 'Sin separador de miles ni centavos en cero' },
               ]}
-              onChange={(priceFormat) => setDraft((current) => ({ ...current, priceFormat }))}
+              onChange={(priceFormat) => setFormat({ priceFormat })}
             />
             <PropertySelect
               label="Mayúsculas"
@@ -469,8 +481,8 @@ function FlyerFormatSheet() {
           </Section>
         </div>
         <SheetFooter className="flex-row justify-end gap-2 border-t bg-muted/50 p-panel">
-          <SheetClose render={<Button type="button" variant="outline" />}>Cancelar</SheetClose>
-          <Button type="button" onClick={save}>Guardar cambios</Button>
+          <Button type="button" variant="outline" onClick={cancel}>Cancelar</Button>
+          <Button type="button" onClick={() => setOpen(false)}>Listo</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

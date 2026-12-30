@@ -17,7 +17,11 @@ type DocAction =
   | { type: 'deletePage'; id: string }
   | { type: 'updateDocument'; patch: DocumentPatch; coalesceKey?: string }
 
-type HistoryAction = DocAction | { type: 'undo' } | { type: 'redo' }
+type HistoryAction =
+  | DocAction
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'revertDocument'; patch: DocumentPatch; coalesceKey?: string }
 
 interface HistoryState {
   past: FlyerDocument[]
@@ -82,6 +86,24 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
     const [next, ...rest] = state.future
     return { past: [...state.past, state.present], present: next, future: rest, lastKey: null }
   }
+  if (action.type === 'revertDocument') {
+    if (action.coalesceKey && action.coalesceKey === state.lastKey && state.past.length > 0) {
+      return {
+        past: state.past.slice(0, -1),
+        present: state.past[state.past.length - 1],
+        future: [],
+        lastKey: null,
+      }
+    }
+    const next = applyDoc(state.present, { type: 'updateDocument', patch: action.patch })
+    if (next === state.present) return state
+    return {
+      past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+      present: next,
+      future: [],
+      lastKey: null,
+    }
+  }
 
   const next = applyDoc(state.present, action)
   if (next === state.present) return state
@@ -125,6 +147,7 @@ interface EditorContextValue {
   duplicatePage: (id: string) => void
   deletePage: (id: string) => void
   updateDocument: (patch: DocumentPatch, field?: string) => void
+  revertDocument: (patch: DocumentPatch, field?: string) => void
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null)
@@ -266,6 +289,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       },
       updateDocument: (patch, field) =>
         dispatch({ type: 'updateDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
+      revertDocument: (patch, field) =>
+        dispatch({ type: 'revertDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
     }
   }, [doc, history.past.length, history.future.length, selectedModule, selectModule, resolvedActivePage, zoom, drag, placeOrFail])
 
