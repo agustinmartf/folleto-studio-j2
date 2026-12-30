@@ -12,7 +12,7 @@ function waitForPaint() {
   })
 }
 
-function triggerDownload(blob: Blob, filename: string) {
+export function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -24,7 +24,7 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-function documentSlug(documentName: string) {
+export function documentSlug(documentName: string) {
   const slug = documentName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

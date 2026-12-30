@@ -27,11 +27,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { FlyerPage } from '@/components/flyer/flyer-page'
+import { downloadPdfPages } from '@/lib/flyer/export-pdf'
 import { downloadPngPages, renderPageToPng } from '@/lib/flyer/export-png'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerDocument } from '@/lib/flyer/types'
 
 const ZOOM_STEPS = [0.5, 0.65, 0.75, 0.9, 1, 1.25]
+
+type ExportKind = 'png' | 'pdf'
+
+interface ExportRequest {
+  kind: ExportKind
+  document: FlyerDocument
+}
 
 function SaveStatus() {
   const { doc } = useEditor()
@@ -68,10 +76,11 @@ function SaveStatus() {
 
 export function TopBar() {
   const { doc, updateDocument, undo, redo, canUndo, canRedo, zoom, setZoom } = useEditor()
-  const [exportDocument, setExportDocument] = useState<FlyerDocument | null>(null)
-  const exportingPng = exportDocument !== null
-  const [pngError, setPngError] = useState(false)
+  const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null)
+  const [exportError, setExportError] = useState(false)
   const exportContainerRef = useRef<HTMLDivElement>(null)
+  const exporting = exportRequest !== null
+  const exportingKind = exportRequest?.kind
 
   const stepZoom = (direction: 1 | -1) => {
     const index = ZOOM_STEPS.findIndex((z) => z >= zoom - 0.001)
@@ -79,13 +88,14 @@ export function TopBar() {
     setZoom(next)
   }
 
-  const handleExportPng = () => {
-    setPngError(false)
-    setExportDocument(structuredClone(doc))
+  const handleExport = (kind: ExportKind) => {
+    setExportError(false)
+    setExportRequest({ kind, document: structuredClone(doc) })
   }
 
   useEffect(() => {
-    if (!exportDocument) return
+    if (!exportRequest) return
+    const { kind, document: exportDocument } = exportRequest
     let cancelled = false
 
     const run = async () => {
@@ -102,12 +112,16 @@ export function TopBar() {
           if (!image || cancelled) return
           images.push(image)
         }
-        await downloadPngPages(images, exportDocument.name, () => cancelled)
+        if (kind === 'pdf') {
+          await downloadPdfPages(images, exportDocument.name, () => cancelled)
+        } else {
+          await downloadPngPages(images, exportDocument.name, () => cancelled)
+        }
       } catch (error) {
-        console.error('No se pudo exportar el PNG', error)
-        if (!cancelled) setPngError(true)
+        console.error(`No se pudo exportar el ${kind === 'pdf' ? 'PDF' : 'PNG'}`, error)
+        if (!cancelled) setExportError(true)
       } finally {
-        if (!cancelled) setExportDocument(null)
+        if (!cancelled) setExportRequest(null)
       }
     }
 
@@ -115,7 +129,7 @@ export function TopBar() {
     return () => {
       cancelled = true
     }
-  }, [exportDocument])
+  }, [exportRequest])
 
   return (
     <>
@@ -185,7 +199,7 @@ export function TopBar() {
   
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button />}>
-              {exportingPng ? (
+              {exporting ? (
                 <Loader2 className="animate-spin" data-icon="inline-start" />
               ) : (
                 <Download data-icon="inline-start" />
@@ -196,43 +210,44 @@ export function TopBar() {
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Formato de salida</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => window.print()}>
-                  <FileText />
-                  PDF para imprenta (A4)
+                <DropdownMenuItem onClick={() => handleExport('pdf')} disabled={exporting}>
+                  {exportingKind === 'pdf' ? <Loader2 className="animate-spin" /> : <FileText />}
+                  {exportingKind === 'pdf' ? 'Exportando PDF…' : 'PDF con todas las páginas (A4)'}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExportPng} disabled={exportingPng}>
-                  {exportingPng ? <Loader2 className="animate-spin" /> : <FileImage />}
-                  {exportingPng ? 'Exportando PNG…' : 'PNG por página'}
+                <DropdownMenuItem onClick={() => handleExport('png')} disabled={exporting}>
+                  {exportingKind === 'png' ? <Loader2 className="animate-spin" /> : <FileImage />}
+                  {exportingKind === 'png' ? 'Exportando PNG…' : 'PNG por página'}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                El PDF usa el diálogo de impresión. Si hay varias páginas, los PNG se descargan juntos en un ZIP.
+                El PDF descarga todas las páginas en un archivo A4. Si hay varias páginas, los PNG se descargan juntos
+                en un ZIP.
               </p>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </header>
 
-      {pngError && (
+      {exportError && (
         <div role="alert" className="border-b bg-card px-4 py-2 text-sm text-destructive print:hidden">
           No se pudieron exportar las páginas. Intentá de nuevo desde Exportar.
         </div>
       )}
 
-      {exportDocument && (
+      {exportRequest && (
         <div
           ref={exportContainerRef}
           aria-hidden="true"
           className="pointer-events-none fixed left-[-100000px] top-0 print:hidden"
         >
-          {exportDocument.pages.map((page, index) => (
+          {exportRequest.document.pages.map((page, index) => (
             <FlyerPage
               key={page.id}
               pageId={page.id}
               pageNumber={index + 1}
-              totalPages={exportDocument.pages.length}
-              exportDocument={exportDocument}
+              totalPages={exportRequest.document.pages.length}
+              exportDocument={exportRequest.document}
             />
           ))}
         </div>
