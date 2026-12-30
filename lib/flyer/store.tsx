@@ -70,6 +70,17 @@ function applyDoc(doc: FlyerDocument, action: DocAction): FlyerDocument {
   }
 }
 
+function sameDocumentPatch(doc: FlyerDocument, patch: DocumentPatch) {
+  return (Object.keys(patch) as (keyof DocumentPatch)[]).every((key) => {
+    const current = doc[key]
+    const next = patch[key]
+    if (current && next && typeof current === 'object' && typeof next === 'object') {
+      return JSON.stringify(current) === JSON.stringify(next)
+    }
+    return current === next
+  })
+}
+
 function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
   if (action.type === 'undo') {
     if (state.past.length === 0) return state
@@ -95,6 +106,7 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
         lastKey: null,
       }
     }
+    if (sameDocumentPatch(state.present, action.patch)) return state
     const next = applyDoc(state.present, { type: 'updateDocument', patch: action.patch })
     if (next === state.present) return state
     return {

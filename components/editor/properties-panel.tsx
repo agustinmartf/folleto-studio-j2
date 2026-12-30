@@ -358,11 +358,13 @@ function FlyerFormatSheet() {
   const [open, setOpen] = useState(false)
   const baseline = useRef<FlyerFormatDraft | null>(null)
   const sessionKey = useRef('')
+  const edited = useRef(false)
   const pageStyle = resolvePageStyle(doc.pageStyle)
   const textFormat = resolveTextFormat(doc.textFormat, pageStyle)
   const themeValue = doc.theme
 
   function setFormat(patch: FlyerFormatDraft) {
+    edited.current = true
     updateDocument(patch, sessionKey.current)
   }
 
@@ -379,12 +381,13 @@ function FlyerFormatSheet() {
         theme: doc.theme,
       }
       sessionKey.current = `format-sheet-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      edited.current = false
     }
     setOpen(next)
   }
 
   function cancel() {
-    if (baseline.current) revertDocument(baseline.current, sessionKey.current)
+    if (edited.current && baseline.current) revertDocument(baseline.current, sessionKey.current)
     setOpen(false)
   }
 
