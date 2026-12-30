@@ -117,7 +117,7 @@ const PACKAGING_OPTIONS = [
   { value: 'none' as const, label: 'Sin envase' },
   ...(Object.keys(PACKAGING) as Packaging[]).map((value) => {
     const name = PACKAGING[value].full
-    return { value, label: name[0].toUpperCase() + name.slice(1) }
+    return { value, label: `${name[0].toUpperCase() + name.slice(1)} (${PACKAGING[value].short})` }
   }),
 ]
 
@@ -209,6 +209,7 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           />
         </div>
       </Section>
+      <Separator />
       <Section title="Contenido">
         <PropertyField label="Marca" value={content.brand} onChange={(e) => set({ brand: e.target.value, title: undefined }, 'brand')} />
         <PropertyField label="Nombre de producto" value={content.name} onChange={(e) => set({ name: e.target.value, title: undefined }, 'name')} />
