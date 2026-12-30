@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CheckCircle2,
   ChevronDown,
@@ -20,26 +20,63 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuGroup,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { toast } from '@/components/ui/toast'
 import { FlyerPage } from '@/components/flyer/flyer-page'
 import { downloadPdfPages } from '@/lib/flyer/export-pdf'
+import { resolvePageRange } from '@/lib/flyer/export-pages'
 import { downloadPngPages, renderPageToPng } from '@/lib/flyer/export-png'
 import { useEditor } from '@/lib/flyer/store'
 import type { FlyerDocument } from '@/lib/flyer/types'
+import { cn } from '@/lib/utils'
 
 const ZOOM_STEPS = [0.5, 0.65, 0.75, 0.9, 1, 1.25]
 
 type ExportKind = 'png' | 'pdf'
+type ExportScope = 'all' | 'current' | 'range'
 
 interface ExportRequest {
   kind: ExportKind
   document: FlyerDocument
+  pageNumbers: number[]
+}
+
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: { value: T; label: ReactNode; title?: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          title={option.title}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+            value === option.value ? 'bg-card text-foreground shadow-sm' : 'hover:text-foreground',
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function exportToastMessages(kind: ExportKind) {
@@ -96,11 +133,25 @@ function SaveStatus() {
 }
 
 export function TopBar() {
-  const { doc, updateDocument, undo, redo, canUndo, canRedo, zoom, setZoom } = useEditor()
+  const { doc, updateDocument, undo, redo, canUndo, canRedo, zoom, setZoom, activePageId } = useEditor()
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportKind, setExportKind] = useState<ExportKind>('pdf')
+  const [exportScope, setExportScope] = useState<ExportScope>('all')
+  const [rangeInput, setRangeInput] = useState('')
   const exportContainerRef = useRef<HTMLDivElement>(null)
   const exporting = exportRequest !== null
-  const exportingKind = exportRequest?.kind
+
+  const activePageNumber = Math.max(1, doc.pages.findIndex((page) => page.id === activePageId) + 1)
+  const rangeResult = resolvePageRange(rangeInput, doc.pages.length)
+  const selectedPageNumbers =
+    exportScope === 'all'
+      ? doc.pages.map((_, index) => index + 1)
+      : exportScope === 'current'
+        ? [activePageNumber]
+        : rangeResult.pages
+  const showRangeError = exportScope === 'range' && rangeInput.trim().length > 0 && rangeResult.error !== null
+  const canExport = !exporting && selectedPageNumbers.length > 0
 
   const stepZoom = (direction: 1 | -1) => {
     const index = ZOOM_STEPS.findIndex((z) => z >= zoom - 0.001)
@@ -108,13 +159,15 @@ export function TopBar() {
     setZoom(next)
   }
 
-  const handleExport = (kind: ExportKind) => {
-    setExportRequest({ kind, document: structuredClone(doc) })
+  const handleExport = () => {
+    if (!canExport) return
+    setExportOpen(false)
+    setExportRequest({ kind: exportKind, document: structuredClone(doc), pageNumbers: selectedPageNumbers })
   }
 
   useEffect(() => {
     if (!exportRequest) return
-    const { kind, document: exportDocument } = exportRequest
+    const { kind, document: exportDocument, pageNumbers } = exportRequest
     let cancelled = false
     const label = kind === 'pdf' ? 'PDF' : 'PNG'
 
@@ -123,7 +176,7 @@ export function TopBar() {
         const container = exportContainerRef.current
         if (!container) throw new Error('No se encontró la página para exportar')
         const pages = Array.from(container.querySelectorAll<HTMLElement>('.flyer-page'))
-        if (pages.length !== exportDocument.pages.length || !pages.length) {
+        if (pages.length !== pageNumbers.length || !pages.length) {
           throw new Error('No se encontraron las páginas para exportar')
         }
         const images: Blob[] = []
@@ -133,11 +186,11 @@ export function TopBar() {
           images.push(image)
         }
         if (kind === 'pdf') {
-          await downloadPdfPages(images, exportDocument.name, () => cancelled)
+          await downloadPdfPages(images, exportDocument.name, pageNumbers, exportDocument.pages.length, () => cancelled)
         } else {
-          await downloadPngPages(images, exportDocument.name, () => cancelled)
+          await downloadPngPages(images, exportDocument.name, pageNumbers, exportDocument.pages.length, () => cancelled)
         }
-        return exportDocument.pages.length
+        return pageNumbers.length
       } catch (error) {
         console.error(`No se pudo exportar el ${label}`, error)
         throw error
@@ -218,8 +271,8 @@ export function TopBar() {
   
           <Separator orientation="vertical" className="mx-2 h-6" />
   
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button />}>
+          <Popover open={exportOpen} onOpenChange={setExportOpen}>
+            <PopoverTrigger render={<Button disabled={exporting} />}>
               {exporting ? (
                 <Loader2 className="animate-spin" data-icon="inline-start" />
               ) : (
@@ -227,26 +280,103 @@ export function TopBar() {
               )}
               Exportar
               <ChevronDown data-icon="inline-end" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Formato de salida</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleExport('pdf')} disabled={exporting}>
-                  {exportingKind === 'pdf' ? <Loader2 className="animate-spin" /> : <FileText />}
-                  {exportingKind === 'pdf' ? 'Exportando PDF…' : 'PDF con todas las páginas (A4)'}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport('png')} disabled={exporting}>
-                  {exportingKind === 'png' ? <Loader2 className="animate-spin" /> : <FileImage />}
-                  {exportingKind === 'png' ? 'Exportando PNG…' : 'PNG por página'}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                El PDF descarga todas las páginas en un archivo A4. Si hay varias páginas, los PNG se descargan juntos
-                en un ZIP.
-              </p>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">Formato</span>
+                  <Segmented
+                    label="Formato"
+                    value={exportKind}
+                    onChange={setExportKind}
+                    options={[
+                      {
+                        value: 'pdf',
+                        label: (
+                          <>
+                            <FileText className="size-3.5" aria-hidden="true" />
+                            PDF
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'png',
+                        label: (
+                          <>
+                            <FileImage className="size-3.5" aria-hidden="true" />
+                            PNG
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">Páginas</span>
+                  <Segmented
+                    label="Páginas"
+                    value={exportScope}
+                    onChange={setExportScope}
+                    options={[
+                      { value: 'all', label: 'Todas', title: 'Todas las páginas' },
+                      { value: 'current', label: 'Actual', title: 'Página actual' },
+                      { value: 'range', label: 'Rango', title: 'Rango de páginas' },
+                    ]}
+                  />
+                  {exportScope === 'current' && (
+                    <p className="text-xs text-muted-foreground">
+                      {`Se exporta la página ${activePageNumber} de ${doc.pages.length}.`}
+                    </p>
+                  )}
+                  {exportScope === 'range' && (
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="export-range" className="text-xs text-muted-foreground">
+                        Rango de páginas
+                      </Label>
+                      <Input
+                        id="export-range"
+                        value={rangeInput}
+                        onChange={(event) => setRangeInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && canExport) handleExport()
+                        }}
+                        placeholder="Ej.: 1-3"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        aria-invalid={showRangeError}
+                        aria-describedby="export-range-help"
+                      />
+                      {showRangeError ? (
+                        <p id="export-range-help" role="alert" className="text-xs text-destructive">
+                          {rangeResult.error}
+                        </p>
+                      ) : rangeResult.pages.length > 0 ? (
+                        <p id="export-range-help" className="text-xs text-muted-foreground">
+                          {rangeResult.pages.length === 1
+                            ? `Se exporta la página ${rangeResult.pages[0]}.`
+                            : `Se exportan las páginas ${rangeResult.pages[0]} a ${rangeResult.pages[rangeResult.pages.length - 1]}.`}
+                        </p>
+                      ) : (
+                        <p id="export-range-help" className="text-xs text-muted-foreground">
+                          Escribí una página o un rango, por ejemplo 1-3.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <Button onClick={handleExport} disabled={!canExport} className="w-full">
+                  {exporting ? (
+                    <Loader2 className="animate-spin" data-icon="inline-start" />
+                  ) : (
+                    <Download data-icon="inline-start" />
+                  )}
+                  {exporting ? 'Exportando…' : exportKind === 'pdf' ? 'Exportar PDF' : 'Exportar PNG'}
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </header>
 
@@ -256,15 +386,19 @@ export function TopBar() {
           aria-hidden="true"
           className="pointer-events-none fixed left-[-100000px] top-0 print:hidden"
         >
-          {exportRequest.document.pages.map((page, index) => (
-            <FlyerPage
-              key={page.id}
-              pageId={page.id}
-              pageNumber={index + 1}
-              totalPages={exportRequest.document.pages.length}
-              exportDocument={exportRequest.document}
-            />
-          ))}
+          {exportRequest.pageNumbers.map((pageNumber) => {
+            const page = exportRequest.document.pages[pageNumber - 1]
+            if (!page) return null
+            return (
+              <FlyerPage
+                key={page.id}
+                pageId={page.id}
+                pageNumber={pageNumber}
+                totalPages={exportRequest.document.pages.length}
+                exportDocument={exportRequest.document}
+              />
+            )
+          })}
         </div>
       )}
     </>
