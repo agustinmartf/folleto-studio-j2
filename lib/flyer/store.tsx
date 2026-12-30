@@ -17,7 +17,11 @@ type DocAction =
   | { type: 'deletePage'; id: string }
   | { type: 'updateDocument'; patch: DocumentPatch; coalesceKey?: string }
 
-type HistoryAction = DocAction | { type: 'undo' } | { type: 'redo' }
+type HistoryAction =
+  | DocAction
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'revertDocument'; patch: DocumentPatch; coalesceKey?: string }
 
 interface HistoryState {
   past: FlyerDocument[]
@@ -66,6 +70,17 @@ function applyDoc(doc: FlyerDocument, action: DocAction): FlyerDocument {
   }
 }
 
+function sameDocumentPatch(doc: FlyerDocument, patch: DocumentPatch) {
+  return (Object.keys(patch) as (keyof DocumentPatch)[]).every((key) => {
+    const current = doc[key]
+    const next = patch[key]
+    if (current && next && typeof current === 'object' && typeof next === 'object') {
+      return JSON.stringify(current) === JSON.stringify(next)
+    }
+    return current === next
+  })
+}
+
 function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
   if (action.type === 'undo') {
     if (state.past.length === 0) return state
@@ -81,6 +96,25 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
     if (state.future.length === 0) return state
     const [next, ...rest] = state.future
     return { past: [...state.past, state.present], present: next, future: rest, lastKey: null }
+  }
+  if (action.type === 'revertDocument') {
+    if (action.coalesceKey && action.coalesceKey === state.lastKey && state.past.length > 0) {
+      return {
+        past: state.past.slice(0, -1),
+        present: state.past[state.past.length - 1],
+        future: [],
+        lastKey: null,
+      }
+    }
+    if (sameDocumentPatch(state.present, action.patch)) return state
+    const next = applyDoc(state.present, { type: 'updateDocument', patch: action.patch })
+    if (next === state.present) return state
+    return {
+      past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+      present: next,
+      future: [],
+      lastKey: null,
+    }
   }
 
   const next = applyDoc(state.present, action)
@@ -125,6 +159,7 @@ interface EditorContextValue {
   duplicatePage: (id: string) => void
   deletePage: (id: string) => void
   updateDocument: (patch: DocumentPatch, field?: string) => void
+  revertDocument: (patch: DocumentPatch, field?: string) => void
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null)
@@ -266,6 +301,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       },
       updateDocument: (patch, field) =>
         dispatch({ type: 'updateDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
+      revertDocument: (patch, field) =>
+        dispatch({ type: 'revertDocument', patch, coalesceKey: field ? `doc:${field}` : undefined }),
     }
   }, [doc, history.past.length, history.future.length, selectedModule, selectModule, resolvedActivePage, zoom, drag, placeOrFail])
 
