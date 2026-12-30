@@ -149,6 +149,9 @@ function ModuleProperties({ module }: { module: FlyerModule }) {
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
+          {content.ean13 && (
+            <span className="truncate text-xs tabular-nums text-muted-foreground">EAN {content.ean13}</span>
+          )}
           <span className="truncate text-sm font-semibold">{title}</span>
           <span className="text-xs text-muted-foreground">
             {`Página ${pageIndex + 1} · Col ${module.col + 1}, Fila ${module.row + 1}`}

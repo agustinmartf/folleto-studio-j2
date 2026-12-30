@@ -51,6 +51,7 @@ export function emptyModule(placement: {
 export function getModuleContent(module: FlyerModule) {
   const product = PRODUCTS.find((item) => item.id === module.productId)
   return {
+    ean13: product?.ean13,
     name: module.name ?? product?.name ?? '',
     brand: module.brand ?? product?.brand ?? '',
     variety: module.variety ?? product?.variety ?? '',
