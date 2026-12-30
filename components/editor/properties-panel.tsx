@@ -5,11 +5,11 @@ import Image from 'next/image'
 import { Copy, ImageIcon, MousePointerClick, Trash2 } from 'lucide-react'
 import { PAGE_STYLES, resolvePageStyle, resolveTextFormat } from '@/components/flyer/page-styles'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -349,7 +349,7 @@ function TemplateField({ label, template, variables, rows, onChange }: {
 
 type FlyerFormatDraft = Partial<Pick<FlyerDocument, 'textFormat' | 'priceFormat' | 'pageStyle' | 'theme'>>
 
-function FlyerFormatDialog() {
+function FlyerFormatSheet() {
   const { doc, updateDocument } = useEditor()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<FlyerFormatDraft>({})
@@ -366,26 +366,64 @@ function FlyerFormatDialog() {
   }
 
   return (
-    <Dialog
+    <Sheet
       open={open}
       onOpenChange={(next) => {
         if (next) setDraft({})
         setOpen(next)
       }}
+      modal={false}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" className="self-start" />}>
+      <SheetTrigger render={<Button type="button" variant="outline" className="self-start" />}>
         Formato del folleto...
-      </DialogTrigger>
-      <DialogContent
-        aria-modal="true"
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-lg print:hidden"
-        showCloseButton={false}
+      </SheetTrigger>
+      <SheetContent
+        side="right"
+        showOverlay={false}
+        className="flex flex-col gap-0 p-0 print:hidden data-[side=right]:w-80 data-[side=right]:sm:max-w-xs"
       >
-        <DialogHeader className="shrink-0 border-b p-panel">
-          <DialogTitle>Formato del folleto</DialogTitle>
-        </DialogHeader>
-        <div className="min-h-0 overflow-y-auto">
-          <Section title="Formato de texto y precios">
+        <SheetHeader className="shrink-0 border-b p-panel pr-12">
+          <SheetTitle>Formato del folleto</SheetTitle>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Section title="Diseño del folleto">
+            <PropertySelect<FlyerPageStyle>
+              label="Estilo de página"
+              value={pageStyle}
+              options={[
+                { value: 'basic', label: PAGE_STYLES.basic.label },
+                { value: 'imprecionante', label: PAGE_STYLES.imprecionante.label },
+              ]}
+              onChange={(value) => {
+                if (value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
+              }}
+            />
+            {PAGE_STYLES[pageStyle].usesPalette && (
+              <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
+                {THEMES.map((theme) => (
+                  <button
+                    key={theme.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={themeValue === theme.value}
+                    onClick={() => setDraft((current) => ({ ...current, theme: theme.value }))}
+                    className={cn(
+                      'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                      themeValue === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
+                      <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
+                      <span className="flex-1" style={{ background: theme.swatch[1] }} />
+                    </span>
+                    {theme.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Section>
+          <Separator />
+          <Section title="Estilo de texto y precios">
             <PropertySelect<FlyerPriceFormat>
               label="Importes del folleto"
               value={draft.priceFormat ?? doc.priceFormat ?? PAGE_STYLES[pageStyle].priceFormat}
@@ -429,50 +467,13 @@ function FlyerFormatDialog() {
               onChange={(descriptionTemplate) => setTextFormat({ descriptionTemplate })}
             />
           </Section>
-          <Separator />
-          <Section title="Diseño del folleto">
-            <PropertySelect<FlyerPageStyle>
-              label="Estilo de página"
-              value={pageStyle}
-              options={[
-                { value: 'basic', label: PAGE_STYLES.basic.label },
-                { value: 'imprecionante', label: PAGE_STYLES.imprecionante.label },
-              ]}
-              onChange={(value) => {
-                if (value !== pageStyle) setDraft((current) => ({ ...current, pageStyle: value }))
-              }}
-            />
-            {PAGE_STYLES[pageStyle].usesPalette && (
-              <div role="radiogroup" aria-label="Paleta de colores" className="grid grid-cols-3 gap-2">
-                {THEMES.map((theme) => (
-                  <button
-                    key={theme.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={themeValue === theme.value}
-                    onClick={() => setDraft((current) => ({ ...current, theme: theme.value }))}
-                    className={cn(
-                      'flex flex-col items-center gap-2 rounded-lg border p-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                      themeValue === theme.value ? 'border-primary bg-accent/50 text-foreground' : 'text-muted-foreground hover:bg-muted',
-                    )}
-                  >
-                    <span className="flex h-6 w-full overflow-hidden rounded-md" aria-hidden="true">
-                      <span className="flex-[2]" style={{ background: theme.swatch[0] }} />
-                      <span className="flex-1" style={{ background: theme.swatch[1] }} />
-                    </span>
-                    {theme.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </Section>
         </div>
-        <DialogFooter className="m-0 shrink-0 p-panel">
-          <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+        <SheetFooter className="flex-row justify-end gap-2 border-t bg-muted/50 p-panel">
+          <SheetClose render={<Button type="button" variant="outline" />}>Cancelar</SheetClose>
           <Button type="button" onClick={save}>Guardar cambios</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -506,7 +507,7 @@ function DocumentProperties() {
           rows={4}
           onChange={(legalTemplate, typing) => updateDocument({ legalTemplate }, typing ? 'legalTemplate' : undefined)}
         />
-        <FlyerFormatDialog />
+        <FlyerFormatSheet />
       </Section>
     </>
   )
