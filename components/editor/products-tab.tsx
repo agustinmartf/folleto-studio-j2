@@ -6,7 +6,6 @@ import { Check, GripVertical, Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PRODUCTS } from '@/lib/flyer/catalog'
 import { formatARS } from '@/lib/flyer/pricing'
@@ -18,19 +17,21 @@ const ALL = 'all'
 export function ProductsTab() {
   const { doc, setDrag } = useEditor()
   const [query, setQuery] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [category, setCategory] = useState(ALL)
   const [brand, setBrand] = useState(ALL)
   const categoryId = useId()
   const brandId = useId()
+  const filtersId = useId()
 
-  const categories = useMemo(
-    () => Array.from(new Set(PRODUCTS.map((product) => product.category))).sort((a, b) => a.localeCompare(b, 'es')),
-    [],
-  )
-  const brands = useMemo(
-    () => Array.from(new Set(PRODUCTS.map((product) => product.brand))).sort((a, b) => a.localeCompare(b, 'es')),
-    [],
-  )
+  const categories = useMemo(() => {
+    const available = brand === ALL ? PRODUCTS : PRODUCTS.filter((product) => product.brand === brand)
+    return Array.from(new Set(available.map((product) => product.category))).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [brand])
+  const brands = useMemo(() => {
+    const available = category === ALL ? PRODUCTS : PRODUCTS.filter((product) => product.category === category)
+    return Array.from(new Set(available.map((product) => product.brand))).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [category])
   const categoryOptions = useMemo(
     () => [{ value: ALL, label: 'Todas' }, ...categories.map((value) => ({ value, label: value }))],
     [categories],
@@ -40,6 +41,20 @@ export function ProductsTab() {
     [brands],
   )
   const activeFilters = (category !== ALL ? 1 : 0) + (brand !== ALL ? 1 : 0)
+
+  function changeCategory(next: string) {
+    setCategory(next)
+    if (next !== ALL && brand !== ALL && !PRODUCTS.some((product) => product.category === next && product.brand === brand)) {
+      setBrand(ALL)
+    }
+  }
+
+  function changeBrand(next: string) {
+    setBrand(next)
+    if (next !== ALL && category !== ALL && !PRODUCTS.some((product) => product.category === category && product.brand === next)) {
+      setCategory(ALL)
+    }
+  }
 
   const usage = useMemo(() => {
     const counts = new Map<string, number>()
@@ -79,73 +94,71 @@ export function ProductsTab() {
             className="pl-8"
           />
         </div>
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="relative shrink-0"
-                aria-label={activeFilters > 0
-                  ? `Filtrar productos (${activeFilters} ${activeFilters === 1 ? 'filtro activo' : 'filtros activos'})`
-                  : 'Filtrar productos'}
-              />
-            }
-          >
-            <SlidersHorizontal />
-            {activeFilters > 0 && (
-              <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
-                {activeFilters}
-              </span>
-            )}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 p-3">
-            <div className="flex flex-col gap-3">
-              <p className="text-sm font-medium">Filtrar productos</p>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={categoryId} className="text-xs text-muted-foreground">Categoría</Label>
-                <Select
-                  items={categoryOptions}
-                  value={category}
-                  onValueChange={(next) => {
-                    if (next !== null) setCategory(next)
-                  }}
-                >
-                  <SelectTrigger id={categoryId} className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {categoryOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={brandId} className="text-xs text-muted-foreground">Marca</Label>
-                <Select
-                  items={brandOptions}
-                  value={brand}
-                  onValueChange={(next) => {
-                    if (next !== null) setBrand(next)
-                  }}
-                >
-                  <SelectTrigger id={brandId} className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {brandOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {activeFilters > 0 && (
-                <Button type="button" variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
-                  Limpiar filtros
-                </Button>
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="relative shrink-0"
+          aria-label={activeFilters > 0
+            ? `Filtrar productos (${activeFilters} ${activeFilters === 1 ? 'filtro activo' : 'filtros activos'})`
+            : 'Filtrar productos'}
+          aria-expanded={filtersOpen}
+          aria-controls={filtersId}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal />
+          {activeFilters > 0 && (
+            <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+              {activeFilters}
+            </span>
+          )}
+        </Button>
       </div>
+      {filtersOpen && (
+        <div id={filtersId} className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor={categoryId} className="text-xs text-muted-foreground">Categoría</Label>
+              <Select
+                items={categoryOptions}
+                value={category}
+                onValueChange={(next) => {
+                  if (next !== null) changeCategory(next)
+                }}
+              >
+                <SelectTrigger id={categoryId} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {categoryOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor={brandId} className="text-xs text-muted-foreground">Marca</Label>
+              <Select
+                items={brandOptions}
+                value={brand}
+                onValueChange={(next) => {
+                  if (next !== null) changeBrand(next)
+                }}
+              >
+                <SelectTrigger id={brandId} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {brandOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {activeFilters > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
+              Limpiar filtros
+            </Button>
+          )}
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">Arrastrá un producto a una celda vacía o sobre un módulo para reemplazarlo.</p>
 
       <ul className="flex flex-col gap-1">
