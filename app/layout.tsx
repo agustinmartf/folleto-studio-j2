@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Barlow_Condensed, Geist, Montserrat } from 'next/font/google'
+import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import './globals.css'
 import './imprecionante.css'
@@ -40,7 +41,9 @@ export default function RootLayout({
   return (
     <html lang="es-AR" className={`${geist.variable} ${barlow.variable} ${montserrat.variable} bg-background`}>
       <body className="antialiased">
-        <TooltipProvider>{children}</TooltipProvider>
+        <Toaster>
+          <TooltipProvider>{children}</TooltipProvider>
+        </Toaster>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
