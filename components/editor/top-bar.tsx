@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
+import { toast } from '@/components/ui/toast'
 import { FlyerPage } from '@/components/flyer/flyer-page'
 import { downloadPdfPages } from '@/lib/flyer/export-pdf'
 import { downloadPngPages, renderPageToPng } from '@/lib/flyer/export-png'
@@ -39,6 +40,26 @@ type ExportKind = 'png' | 'pdf'
 interface ExportRequest {
   kind: ExportKind
   document: FlyerDocument
+}
+
+function exportToastMessages(kind: ExportKind) {
+  if (kind === 'pdf') {
+    return {
+      loading: 'Generando PDF…',
+      success: (pages: number) =>
+        pages === 1 ? 'PDF listo: se descargó 1 página.' : `PDF listo: se descargaron ${pages} páginas.`,
+      error: 'No se pudo exportar el PDF. Intentá de nuevo.',
+    }
+  }
+
+  return {
+    loading: 'Generando PNG…',
+    success: (pages: number) =>
+      pages === 1
+        ? 'PNG listo: se descargó 1 página.'
+        : `PNG listo: se descargaron ${pages} páginas en un ZIP.`,
+    error: 'No se pudo exportar el PNG. Intentá de nuevo.',
+  }
 }
 
 function SaveStatus() {
@@ -77,7 +98,6 @@ function SaveStatus() {
 export function TopBar() {
   const { doc, updateDocument, undo, redo, canUndo, canRedo, zoom, setZoom } = useEditor()
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null)
-  const [exportError, setExportError] = useState(false)
   const exportContainerRef = useRef<HTMLDivElement>(null)
   const exporting = exportRequest !== null
   const exportingKind = exportRequest?.kind
@@ -89,7 +109,6 @@ export function TopBar() {
   }
 
   const handleExport = (kind: ExportKind) => {
-    setExportError(false)
     setExportRequest({ kind, document: structuredClone(doc) })
   }
 
@@ -97,8 +116,9 @@ export function TopBar() {
     if (!exportRequest) return
     const { kind, document: exportDocument } = exportRequest
     let cancelled = false
+    const label = kind === 'pdf' ? 'PDF' : 'PNG'
 
-    const run = async () => {
+    const task = (async () => {
       try {
         const container = exportContainerRef.current
         if (!container) throw new Error('No se encontró la página para exportar')
@@ -109,7 +129,7 @@ export function TopBar() {
         const images: Blob[] = []
         for (const page of pages) {
           const image = await renderPageToPng(page, () => cancelled)
-          if (!image || cancelled) return
+          if (!image || cancelled) throw new Error('Exportación cancelada')
           images.push(image)
         }
         if (kind === 'pdf') {
@@ -117,15 +137,16 @@ export function TopBar() {
         } else {
           await downloadPngPages(images, exportDocument.name, () => cancelled)
         }
+        return exportDocument.pages.length
       } catch (error) {
-        console.error(`No se pudo exportar el ${kind === 'pdf' ? 'PDF' : 'PNG'}`, error)
-        if (!cancelled) setExportError(true)
+        console.error(`No se pudo exportar el ${label}`, error)
+        throw error
       } finally {
         if (!cancelled) setExportRequest(null)
       }
-    }
+    })()
 
-    void run()
+    void toast.promise(task, exportToastMessages(kind)).catch(() => {})
     return () => {
       cancelled = true
     }
@@ -228,12 +249,6 @@ export function TopBar() {
           </DropdownMenu>
         </div>
       </header>
-
-      {exportError && (
-        <div role="alert" className="border-b bg-card px-4 py-2 text-sm text-destructive print:hidden">
-          No se pudieron exportar las páginas. Intentá de nuevo desde Exportar.
-        </div>
-      )}
 
       {exportRequest && (
         <div
