@@ -4,15 +4,58 @@ import { useId, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { Check, GripVertical, Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PRODUCTS } from '@/lib/flyer/catalog'
 import { formatARS } from '@/lib/flyer/pricing'
 import { productDescription, productTitle } from '@/lib/flyer/product-text'
 import { useEditor } from '@/lib/flyer/store'
 
 const ALL = 'all'
+
+function FilterCombobox({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
+  const selected = options.find((option) => option.value === value) ?? options[0]
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Combobox
+        items={options}
+        value={selected}
+        autoHighlight
+        onValueChange={(next) => {
+          if (next) onChange(next.value)
+        }}
+      >
+        <ComboboxInput
+          id={id}
+          className="w-full min-w-0"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <ComboboxContent className="min-w-44">
+          <ComboboxEmpty>Sin resultados</ComboboxEmpty>
+          <ComboboxList>
+            {(item) => (
+              <ComboboxItem key={item.value} value={item}>{item.label}</ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+    </div>
+  )
+}
 
 export function ProductsTab() {
   const { doc, setDrag } = useEditor()
@@ -117,40 +160,20 @@ export function ProductsTab() {
       {filtersOpen && (
         <div id={filtersId} className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor={categoryId} className="text-xs text-muted-foreground">Categoría</Label>
-              <Select
-                items={categoryOptions}
-                value={category}
-                onValueChange={(next) => {
-                  if (next !== null) changeCategory(next)
-                }}
-              >
-                <SelectTrigger id={categoryId} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {categoryOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor={brandId} className="text-xs text-muted-foreground">Marca</Label>
-              <Select
-                items={brandOptions}
-                value={brand}
-                onValueChange={(next) => {
-                  if (next !== null) changeBrand(next)
-                }}
-              >
-                <SelectTrigger id={brandId} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {brandOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <FilterCombobox
+              id={categoryId}
+              label="Categoría"
+              value={category}
+              options={categoryOptions}
+              onChange={changeCategory}
+            />
+            <FilterCombobox
+              id={brandId}
+              label="Marca"
+              value={brand}
+              options={brandOptions}
+              onChange={changeBrand}
+            />
           </div>
           {activeFilters > 0 && (
             <Button type="button" variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
